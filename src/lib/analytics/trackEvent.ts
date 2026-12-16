@@ -17,6 +17,8 @@ const UTM_KEYS = [
   "utm_campaign",
   "utm_content",
   "utm_term",
+  "gclid",
+  "fbclid",
 ] as const;
 
 function getOrCreateJourneyId(existing?: string): string {
@@ -79,9 +81,11 @@ export function trackFunnelEvent(
     eventName,
     pagePath: window.location.pathname,
     entitySlug,
-    utmSource: utm.utm_source || "",
+    utmSource: utm.utm_source || utm.first_utm_source || "",
     utmMedium: utm.utm_medium || "",
-    utmCampaign: utm.utm_campaign || "",
+    utmCampaign: utm.utm_campaign || utm.first_utm_campaign || "",
+    utmContent: utm.utm_content || "",
+    clickId: utm.gclid || utm.fbclid || "",
   });
 
   try {

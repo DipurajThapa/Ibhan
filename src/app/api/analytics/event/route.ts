@@ -18,6 +18,8 @@ export async function POST(request: Request) {
       utmSource: String(body.utmSource || ""),
       utmMedium: String(body.utmMedium || ""),
       utmCampaign: String(body.utmCampaign || ""),
+      utmContent: String(body.utmContent || ""),
+      clickId: String(body.clickId || ""),
     });
     return NextResponse.json({ ok: saved }, { status: saved ? 202 : 400 });
   } catch {

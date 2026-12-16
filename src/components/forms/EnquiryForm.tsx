@@ -37,6 +37,7 @@ export interface EnquiryFormProps {
   initialLocality?: string;
   askEmail?: boolean;
   askNotes?: boolean;
+  rentalQualifier?: boolean;
   submitLabel: string;
   /** When given, agreeing to WhatsApp is required, because the reply is sent there. */
   requiredConsentLabel?: string;
@@ -51,6 +52,7 @@ export function EnquiryForm({
   initialLocality,
   askEmail = false,
   askNotes = false,
+  rentalQualifier = false,
   submitLabel,
   requiredConsentLabel,
 }: EnquiryFormProps) {
@@ -72,6 +74,13 @@ export function EnquiryForm({
   const [email, setEmail] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [usedSavedProfile, setUsedSavedProfile] = useState(false);
+  const [startedTracked, setStartedTracked] = useState(false);
+
+  function markFormStart() {
+    if (startedTracked) return;
+    setStartedTracked(true);
+    trackFunnelEvent("form_start", id);
+  }
 
   useEffect(() => {
     let active = true;
@@ -132,6 +141,15 @@ export function EnquiryForm({
             ...readUtmAttribution(),
             ...details.metadata,
             ...(choice && chosen && { [choice.name]: chosen.label }),
+            ...(rentalQualifier && answer("monthlyBudgetInr")
+              ? { monthlyBudgetInr: Number(answer("monthlyBudgetInr")) }
+              : {}),
+            ...(rentalQualifier && answer("moveInWindow")
+              ? { moveInWindow: answer("moveInWindow") }
+              : {}),
+            ...(rentalQualifier && answer("furnishingPref")
+              ? { furnishingPref: answer("furnishingPref") }
+              : {}),
           },
           locality: answer("locality"),
           fullName: answer("fullName"),
@@ -180,7 +198,12 @@ export function EnquiryForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} data-testid={`${id}-form`} className="space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      onFocusCapture={markFormStart}
+      data-testid={`${id}-form`}
+      className="space-y-5"
+    >
       {/* Hidden from people; a filled value marks the sender as a bot. */}
       <div className="hidden" aria-hidden="true">
         <input type="text" name="website" tabIndex={-1} autoComplete="off" />
@@ -313,6 +336,59 @@ export function EnquiryForm({
               className="field"
             />
           </div>
+        )}
+
+        {rentalQualifier && (
+          <>
+            <div>
+              <label htmlFor={`${id}-budget`} className="field-label">
+                Max monthly budget (₹ incl. maintenance)
+              </label>
+              <input
+                id={`${id}-budget`}
+                name="monthlyBudgetInr"
+                type="number"
+                min={8000}
+                step={500}
+                placeholder="e.g. 28000"
+                className="field"
+              />
+            </div>
+
+            <div>
+              <label htmlFor={`${id}-movein`} className="field-label">
+                Preferred move-in window
+              </label>
+              <select
+                id={`${id}-movein`}
+                name="moveInWindow"
+                defaultValue="within_30_days"
+                className="field"
+              >
+                <option value="immediate">Immediate (within 15 days)</option>
+                <option value="within_30_days">Within 30 days</option>
+                <option value="1_to_2_months">1 to 2 months</option>
+                <option value="flexible">Flexible / exploring options</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor={`${id}-furnishing`} className="field-label">
+                Furnishing preference
+              </label>
+              <select
+                id={`${id}-furnishing`}
+                name="furnishingPref"
+                defaultValue="semi-furnished"
+                className="field"
+              >
+                <option value="any">Any furnishing</option>
+                <option value="fully-furnished">Fully furnished</option>
+                <option value="semi-furnished">Semi furnished</option>
+                <option value="unfurnished">Unfurnished</option>
+              </select>
+            </div>
+          </>
         )}
 
         {askNotes && (

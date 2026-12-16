@@ -286,7 +286,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
   const count = (items: unknown[]) => (stats ? ` (${items.length})` : "");
 
   async function handleSignOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST", keepalive: true });
     router.refresh();
   }
 

@@ -1016,6 +1016,41 @@ export function RentalsAndBookingsTab({
                   </div>
                 ))}
               </div>
+              {analytics.byCampaign && analytics.byCampaign.length > 0 && (
+                <div className="pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5C635A]">
+                    Campaign &amp; Channel Attribution (Zero-PII)
+                  </p>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#DDD9D0] text-[#5C635A]">
+                          <th className="py-1.5 pr-2 font-semibold">Source</th>
+                          <th className="py-1.5 pr-2 font-semibold">Campaign</th>
+                          <th className="py-1.5 pr-2 text-right font-semibold">Views</th>
+                          <th className="py-1.5 pr-2 text-right font-semibold">Starts</th>
+                          <th className="py-1.5 pr-2 text-right font-semibold">Submits</th>
+                          <th className="py-1.5 text-right font-semibold">Bookings</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAE6DD]">
+                        {analytics.byCampaign.map((row) => (
+                          <tr key={`${row.source}:${row.campaign}`}>
+                            <td className="py-1.5 pr-2 font-medium text-[#262924]">{row.source}</td>
+                            <td className="py-1.5 pr-2 text-[#5C635A]">{row.campaign}</td>
+                            <td className="type-figure py-1.5 pr-2 text-right">{row.views}</td>
+                            <td className="type-figure py-1.5 pr-2 text-right">{row.formStarts}</td>
+                            <td className="type-figure py-1.5 pr-2 text-right font-semibold">{row.submits}</td>
+                            <td className="type-figure py-1.5 text-right font-semibold text-[#2F6248]">
+                              {row.bookings}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <p className="mt-3 text-sm text-[#5C635A]">No funnel events recorded yet.</p>

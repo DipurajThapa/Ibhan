@@ -420,7 +420,10 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await expect(page.getByRole("status")).toContainText("Removed article");
 
     // Sign out admin, verify CRM update persisted for Resident on /tenant-support
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/auth/logout")),
+      page.getByRole("button", { name: "Sign out" }).click(),
+    ]);
     await page.goto("/tenant-support", { waitUntil: "networkidle" });
     await page.locator("#resident-email").fill("resident.joka@ibhan.in");
     await page.locator("#resident-password").fill(process.env.RESIDENT_PASSWORD ?? "");

@@ -559,6 +559,30 @@ export function applySchema(db: SqliteDatabase): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS crm_contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      phone_tail TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      full_name TEXT NOT NULL DEFAULT '',
+      preferred_locality TEXT NOT NULL DEFAULT '',
+      budget_inr INTEGER NOT NULL DEFAULT 0,
+      move_in_window TEXT NOT NULL DEFAULT '',
+      first_utm_source TEXT NOT NULL DEFAULT '',
+      first_utm_campaign TEXT NOT NULL DEFAULT '',
+      last_utm_source TEXT NOT NULL DEFAULT '',
+      last_utm_campaign TEXT NOT NULL DEFAULT '',
+      journey_id TEXT NOT NULL DEFAULT '',
+      interaction_count INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_crm_contacts_phone_tail
+      ON crm_contacts (phone_tail);
+    CREATE INDEX IF NOT EXISTS idx_crm_contacts_email
+      ON crm_contacts (email);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -597,6 +621,9 @@ export function applySchema(db: SqliteDatabase): void {
 
   ensureColumn(db, "payments", "recipient_type", "TEXT NOT NULL DEFAULT 'ibhan'");
   ensureColumn(db, "agreements", "security_deposit", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "crm_leads", "contact_id", "INTEGER");
+  ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
 
   db.exec(
     "CREATE INDEX IF NOT EXISTS idx_tenant_requests_user_id ON tenant_requests (user_id, created_at DESC);"

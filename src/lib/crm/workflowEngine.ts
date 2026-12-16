@@ -105,6 +105,19 @@ export function computeLeadScore(input: LeadCreateInput): {
 
   if (input.email && input.email.includes("@")) score += 10;
 
+  // Intent-based rental lead qualification signals
+  const meta = input.metadata || {};
+  if (input.leadType === "rental_enquiry" || input.leadType === "property_visit") {
+    const budget = Number(meta.monthlyBudgetInr || 0);
+    if (budget >= 8000) score += 15;
+    const moveIn = String(meta.moveInWindow || "");
+    if (moveIn === "immediate") score += 20;
+    else if (moveIn === "within_30_days") score += 12;
+    else if (moveIn === "1_to_2_months") score += 6;
+    if (meta.furnishingPref) score += 5;
+    if (input.leadType === "property_visit") score += 15;
+  }
+
   score = Math.min(100, Math.max(20, score));
 
   const priority: LeadPriority =
@@ -352,6 +365,93 @@ function saveLead(
     | { reference_id?: string }
     | undefined;
 
+  // Upsert master contact record (1 contact -> many distinct opportunities)
+  const meta = input.metadata || {};
+  const utmSource = String(meta.utm_source || meta.first_utm_source || "").slice(0, 80);
+  const utmCampaign = String(meta.utm_campaign || meta.first_utm_campaign || "").slice(0, 80);
+  const firstSource = String(meta.first_utm_source || utmSource).slice(0, 80);
+  const firstCampaign = String(meta.first_utm_campaign || utmCampaign).slice(0, 80);
+  const journeyId = String(meta.journey_id || "").slice(0, 80);
+  const budgetInr = Math.max(0, Math.round(Number(meta.monthlyBudgetInr || 0)));
+  const moveInWindow = String(meta.moveInWindow || "").slice(0, 40);
+
+  const existingContact = db
+    .prepare(
+      `SELECT id
+       FROM crm_contacts
+       WHERE (? != '' AND phone_tail = ?) OR (? != '' AND LOWER(email) = ?)
+       ORDER BY id ASC LIMIT 1`
+    )
+    .get(phoneTail, phoneTail, cleanEmail, cleanEmail) as { id?: number } | undefined;
+
+  let contactId: number;
+  if (existingContact?.id) {
+    contactId = Number(existingContact.id);
+    db.prepare(
+      `UPDATE crm_contacts
+       SET full_name = CASE WHEN ? != '' THEN ? ELSE full_name END,
+           email = CASE WHEN ? != '' THEN ? ELSE email END,
+           preferred_locality = CASE WHEN ? != '' THEN ? ELSE preferred_locality END,
+           budget_inr = CASE WHEN ? > 0 THEN ? ELSE budget_inr END,
+           move_in_window = CASE WHEN ? != '' THEN ? ELSE move_in_window END,
+           first_utm_source = CASE WHEN first_utm_source = '' THEN ? ELSE first_utm_source END,
+           first_utm_campaign = CASE WHEN first_utm_campaign = '' THEN ? ELSE first_utm_campaign END,
+           last_utm_source = CASE WHEN ? != '' THEN ? ELSE last_utm_source END,
+           last_utm_campaign = CASE WHEN ? != '' THEN ? ELSE last_utm_campaign END,
+           journey_id = CASE WHEN journey_id = '' THEN ? ELSE journey_id END,
+           interaction_count = interaction_count + 1,
+           updated_at = ?
+       WHERE id = ?`
+    ).run(
+      input.fullName.trim(),
+      input.fullName.trim().slice(0, 120),
+      cleanEmail,
+      cleanEmail,
+      input.locality.trim(),
+      input.locality.trim().slice(0, 160),
+      budgetInr,
+      budgetInr,
+      moveInWindow,
+      moveInWindow,
+      firstSource,
+      firstCampaign,
+      utmSource,
+      utmSource,
+      utmCampaign,
+      utmCampaign,
+      journeyId,
+      nowIso,
+      contactId
+    );
+  } else {
+    const cInfo = db
+      .prepare(
+        `INSERT INTO crm_contacts (
+           phone_tail, phone, email, full_name, preferred_locality,
+           budget_inr, move_in_window, first_utm_source, first_utm_campaign,
+           last_utm_source, last_utm_campaign, journey_id, interaction_count,
+           created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+      )
+      .run(
+        phoneTail,
+        cleanPhone,
+        cleanEmail,
+        input.fullName.trim().slice(0, 120),
+        input.locality.trim().slice(0, 160),
+        budgetInr,
+        moveInWindow,
+        firstSource,
+        firstCampaign,
+        utmSource,
+        utmCampaign,
+        journeyId,
+        nowIso,
+        nowIso
+      );
+    contactId = Number(cInfo.lastInsertRowid);
+  }
+
   const info = db
     .prepare(
       `
@@ -359,9 +459,9 @@ function saveLead(
         reference_id, lead_type, persona, source_page, full_name, phone, email,
         locality, property_type, configuration, owner_location, urgency,
         metadata_json, notes, whatsapp_consent, lead_score, priority, stage,
-        assigned_coordinator, assigned_agent_id, next_action, next_follow_up_at, staff_notes,
+        assigned_coordinator, assigned_agent_id, contact_id, next_action, next_follow_up_at, staff_notes,
         webhook_synced, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, '', 0, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, '', 0, ?, ?)
     `
     )
     .run(
@@ -384,6 +484,7 @@ function saveLead(
       priority,
       coordinator,
       matchedAgent?.id ?? null,
+      contactId,
       nextAction,
       nextFollowUpAt,
       nowIso,

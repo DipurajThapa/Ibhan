@@ -37,7 +37,70 @@ export default async function RentalListingPage({ params }: RentalListingPagePro
   const { slug } = await params;
   const listing = rentalListingsRepository.getPublishedBySlug(slug);
   if (!listing) {
-    notFound();
+    // If this was a previously verified flat that is now rented or reserved,
+    // show a helpful recovery page with comparable available homes instead of a dead-end 404.
+    const allListings = rentalListingsRepository.listAllAdmin();
+    const unavailable = allListings.find(
+      (item) =>
+        item.slug === slug &&
+        item.verified &&
+        (item.status === "rented" ||
+          String(item.status) === "hold_pending_approval" ||
+          String(item.status) === "reserved")
+    );
+    if (!unavailable) {
+      notFound();
+    }
+    const alternatives = rentalListingsRepository.listPublished().slice(0, 3);
+    return (
+      <section className="bg-[#F5F3EE] py-12 sm:py-16">
+        <div className="mx-auto max-w-[1120px] px-5 sm:px-8 lg:px-10">
+          <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-7 sm:p-10">
+            <p className="type-eyebrow text-[#7A4B0E]">No longer available</p>
+            <h1 className="mt-2 text-2xl font-bold text-[#262924] sm:text-3xl">
+              This {unavailable.configuration} in {unavailable.society} has been{" "}
+              {unavailable.status === "rented" ? "rented" : "reserved"}
+            </h1>
+            <p className="mt-3 max-w-2xl text-base text-[#5C635A]">
+              We remove flats from booking as soon as a tenant reserves or moves in so you never waste time visiting an unavailable home. Browse verified alternatives below or register your requirement for priority alerts.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/rentals" className="btn btn-dark">
+                Browse available Joka flats
+              </Link>
+              <Link href="/rentals#enquire" className="btn btn-outline">
+                Register my requirement
+              </Link>
+            </div>
+          </div>
+
+          {alternatives.length > 0 && (
+            <div className="mt-10">
+              <h2 className="text-xl font-semibold text-[#262924]">
+                Similar verified flats open for viewing
+              </h2>
+              <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {alternatives.map((alt) => (
+                  <Link
+                    key={alt.slug}
+                    href={`/rentals/${alt.slug}`}
+                    className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-5 transition-shadow hover:shadow-sm"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#3D5266]">
+                      {alt.configuration} · {alt.society}
+                    </p>
+                    <p className="mt-1 text-base font-semibold text-[#262924]">{alt.title}</p>
+                    <p className="type-figure mt-2 text-lg font-bold text-[#262924]">
+                      ₹{alt.monthlyRent.toLocaleString("en-IN")} / mo
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    );
   }
 
   const maintMatch = (listing.maintenanceCharges || "").replace(/,/g, "").match(/\d+/);

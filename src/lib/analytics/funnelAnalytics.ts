@@ -16,6 +16,14 @@ export interface FunnelAnalyticsSummary {
   byEvent: Record<string, number>;
   topSources: Array<{ source: string; count: number }>;
   topPages: Array<{ page: string; count: number }>;
+  byCampaign: Array<{
+    source: string;
+    campaign: string;
+    views: number;
+    formStarts: number;
+    submits: number;
+    bookings: number;
+  }>;
 }
 
 /**
@@ -30,13 +38,16 @@ export const funnelAnalyticsRepo = {
     utmSource?: string;
     utmMedium?: string;
     utmCampaign?: string;
+    utmContent?: string;
+    clickId?: string;
   }): boolean {
     if (!ALLOWED_FUNNEL_EVENTS.has(input.eventName)) return false;
     const db = getDb();
     db.prepare(
       `INSERT INTO funnel_events (
-        event_name, page_path, entity_slug, utm_source, utm_medium, utm_campaign, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+        event_name, page_path, entity_slug, utm_source, utm_medium, utm_campaign,
+        utm_content, click_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       input.eventName,
       input.pagePath.slice(0, 160),
@@ -44,6 +55,8 @@ export const funnelAnalyticsRepo = {
       (input.utmSource || "").slice(0, 80),
       (input.utmMedium || "").slice(0, 80),
       (input.utmCampaign || "").slice(0, 80),
+      (input.utmContent || "").slice(0, 100),
+      (input.clickId || "").slice(0, 120),
       new Date().toISOString()
     );
     return true;
@@ -84,6 +97,30 @@ export const funnelAnalyticsRepo = {
       .all()
       .map((r) => ({ page: String(r.page), count: Number(r.total || 0) }));
 
-    return { totalEvents, byEvent, topSources, topPages };
+    const byCampaign = db
+      .prepare(
+        `SELECT
+           CASE WHEN utm_source = '' THEN 'direct' ELSE utm_source END AS source,
+           CASE WHEN utm_campaign = '' THEN '(untagged)' ELSE utm_campaign END AS campaign,
+           SUM(CASE WHEN event_name IN ('page_view', 'listing_view') THEN 1 ELSE 0 END) AS views,
+           SUM(CASE WHEN event_name = 'form_start' THEN 1 ELSE 0 END) AS form_starts,
+           SUM(CASE WHEN event_name = 'form_submit' THEN 1 ELSE 0 END) AS submits,
+           SUM(CASE WHEN event_name = 'booking_completed' THEN 1 ELSE 0 END) AS bookings
+         FROM funnel_events
+         GROUP BY source, campaign
+         ORDER BY (submits + bookings) DESC, views DESC
+         LIMIT 10`
+      )
+      .all()
+      .map((r) => ({
+        source: String(r.source),
+        campaign: String(r.campaign),
+        views: Number(r.views || 0),
+        formStarts: Number(r.form_starts || 0),
+        submits: Number(r.submits || 0),
+        bookings: Number(r.bookings || 0),
+      }));
+
+    return { totalEvents, byEvent, topSources, topPages, byCampaign };
   },
 };

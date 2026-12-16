@@ -24,9 +24,10 @@ import {
   Clock,
   Download,
   ListChecks,
+  Plus,
   Search,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 interface LeadPipelineTabProps {
   leads: CrmLeadDetail[];
@@ -53,10 +54,29 @@ export function LeadPipelineTab({
   onError,
 }: LeadPipelineTabProps) {
   const [subView, setSubView] = useState<"pipeline" | "tasks">("pipeline");
+  const [audienceFilter, setAudienceFilter] = useState<"all" | "owners" | "seekers">("all");
+  const [channelFilter, setChannelFilter] = useState<string>("all");
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [showInboundForm, setShowInboundForm] = useState(false);
+  const [savingInbound, setSavingInbound] = useState(false);
+  const [inbound, setInbound] = useState({
+    leadType: "rental_enquiry" as "rental_enquiry" | "owner_enquiry" | "rental_assessment",
+    channel: "phone_call",
+    utmSource: "phone",
+    utmCampaign: "",
+    externalRef: "",
+    fullName: "",
+    phone: "",
+    email: "",
+    locality: "Godrej Se7en, Joka",
+    monthlyBudgetInr: "",
+    moveInWindow: "within_30_days",
+    notes: "",
+  });
   const [expandedLeadIds, setExpandedLeadIds] = useState<Record<number, boolean>>({});
   const [drafts, setDrafts] = useState<
     Record<
@@ -70,6 +90,21 @@ export function LeadPipelineTab({
   const filteredLeads = useMemo(() => {
     const q = query.trim().toLowerCase();
     return leads.filter((lead) => {
+      const isSeeker =
+        lead.leadType === "rental_enquiry" ||
+        lead.leadType === "property_visit" ||
+        lead.persona === "prospective_tenant";
+      if (audienceFilter === "seekers" && !isSeeker) return false;
+      if (audienceFilter === "owners" && isSeeker) return false;
+      if (channelFilter !== "all") {
+        const meta = (lead.metadata || {}) as Record<string, unknown>;
+        const src = String(meta.utm_source || meta.first_utm_source || meta.channel || "direct").toLowerCase();
+        if (channelFilter === "direct") {
+          if (src !== "direct" && src !== "") return false;
+        } else if (!src.includes(channelFilter)) {
+          return false;
+        }
+      }
       if (stageFilter !== "all" && lead.stage !== stageFilter) return false;
       if (priorityFilter !== "all" && lead.priority !== priorityFilter) {
         return false;
@@ -84,7 +119,71 @@ export function LeadPipelineTab({
         lead.email.toLowerCase().includes(q)
       );
     });
-  }, [leads, stageFilter, priorityFilter, typeFilter, query]);
+  }, [leads, audienceFilter, channelFilter, stageFilter, priorityFilter, typeFilter, query]);
+
+  const PAGE_SIZE = 25;
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedLeads = useMemo(
+    () => filteredLeads.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredLeads, safePage]
+  );
+
+  async function handleCreateInboundLead(e: FormEvent) {
+    e.preventDefault();
+    setSavingInbound(true);
+    onError(null);
+    onNotice(null);
+    try {
+      const res = await fetchOrExplain("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadType: inbound.leadType,
+          persona: inbound.leadType === "rental_enquiry" ? "prospective_tenant" : undefined,
+          sourcePage: `staff-inbound:${inbound.channel}`,
+          fullName: inbound.fullName,
+          phone: inbound.phone,
+          email: inbound.email,
+          locality: inbound.locality,
+          notes: inbound.notes,
+          whatsappConsent: inbound.channel === "whatsapp",
+          metadata: {
+            channel: inbound.channel,
+            utm_source: inbound.utmSource || inbound.channel,
+            utm_campaign: inbound.utmCampaign,
+            externalRef: inbound.externalRef,
+            ...(inbound.monthlyBudgetInr
+              ? { monthlyBudgetInr: Number(inbound.monthlyBudgetInr) }
+              : {}),
+            ...(inbound.leadType === "rental_enquiry"
+              ? { moveInWindow: inbound.moveInWindow }
+              : {}),
+          },
+        }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "Could not log inbound lead.");
+      }
+      onNotice(`Logged inbound ${inbound.channel.replace(/_/g, " ")} lead for ${inbound.fullName}.`);
+      setInbound((prev) => ({
+        ...prev,
+        fullName: "",
+        phone: "",
+        email: "",
+        externalRef: "",
+        monthlyBudgetInr: "",
+        notes: "",
+      }));
+      setShowInboundForm(false);
+      await onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Could not save inbound lead.");
+    } finally {
+      setSavingInbound(false);
+    }
+  }
 
   async function saveLead(lead: CrmLeadDetail) {
     const draft = drafts[lead.id] || {
@@ -208,19 +307,171 @@ export function LeadPipelineTab({
           </button>
         </div>
 
-        <a
-          href="/api/admin/crm/leads?format=csv"
-          download
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#D8D3C7] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#262924] hover:bg-[#EAE6DD]"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Export Leads CSV</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowInboundForm((v) => !v)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#262924] px-4 text-sm font-semibold text-[#FFFFFF] hover:bg-[#3A3E37]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{showInboundForm ? "Close inbound form" : "Log Call / Portal / WhatsApp Lead"}</span>
+          </button>
+          <a
+            href="/api/admin/crm/leads?format=csv"
+            download
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#D8D3C7] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#262924] hover:bg-[#EAE6DD]"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export Leads CSV</span>
+          </a>
+        </div>
       </div>
+
+      {showInboundForm && (
+        <form
+          onSubmit={handleCreateInboundLead}
+          className="rounded-[12px] border border-[#3D5266]/40 bg-[#FFFFFF] p-5 shadow-xs"
+        >
+          <h3 className="text-base font-semibold text-[#262924]">
+            Log Inbound Omnichannel Lead (Phone, WhatsApp, Portal, or Referral)
+          </h3>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <select
+              value={inbound.leadType}
+              onChange={(e) =>
+                setInbound({
+                  ...inbound,
+                  leadType: e.target.value as
+                    | "rental_enquiry"
+                    | "owner_enquiry"
+                    | "rental_assessment",
+                })
+              }
+              className="field min-h-[40px] text-sm"
+            >
+              <option value="rental_enquiry">Tenant / Rental Seeker</option>
+              <option value="owner_enquiry">Property Owner (Management)</option>
+              <option value="rental_assessment">Property Owner (Rent Out Flat)</option>
+            </select>
+            <select
+              value={inbound.channel}
+              onChange={(e) => {
+                const ch = e.target.value;
+                setInbound({ ...inbound, channel: ch, utmSource: ch });
+              }}
+              className="field min-h-[40px] text-sm"
+            >
+              <option value="phone_call">Inbound Phone Call</option>
+              <option value="whatsapp">Inbound WhatsApp</option>
+              <option value="portal_99acres">99acres Portal</option>
+              <option value="portal_housing">Housing.com Portal</option>
+              <option value="portal_magicbricks">Magicbricks Portal</option>
+              <option value="referral">Society / Owner Referral</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Campaign or Portal Listing Ref (optional)"
+              value={inbound.externalRef}
+              onChange={(e) => setInbound({ ...inbound, externalRef: e.target.value })}
+              className="field min-h-[40px] text-sm"
+            />
+            <input
+              type="text"
+              required
+              placeholder="Full name"
+              value={inbound.fullName}
+              onChange={(e) => setInbound({ ...inbound, fullName: e.target.value })}
+              className="field min-h-[40px] text-sm"
+            />
+            <input
+              type="tel"
+              required
+              placeholder="Mobile number (+91 ...)"
+              value={inbound.phone}
+              onChange={(e) => setInbound({ ...inbound, phone: e.target.value })}
+              className="field min-h-[40px] text-sm"
+            />
+            <input
+              type="text"
+              required
+              placeholder="Society or area (e.g. Godrej Se7en, Joka)"
+              value={inbound.locality}
+              onChange={(e) => setInbound({ ...inbound, locality: e.target.value })}
+              className="field min-h-[40px] text-sm"
+            />
+            <input
+              type="number"
+              placeholder="Monthly budget ₹ (if tenant)"
+              value={inbound.monthlyBudgetInr}
+              onChange={(e) => setInbound({ ...inbound, monthlyBudgetInr: e.target.value })}
+              className="field min-h-[40px] text-sm"
+            />
+            <input
+              type="text"
+              placeholder="Notes (requirements, call summary)"
+              value={inbound.notes}
+              onChange={(e) => setInbound({ ...inbound, notes: e.target.value })}
+              className="field min-h-[40px] text-sm sm:col-span-2"
+            />
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button type="submit" disabled={savingInbound} className="btn btn-dark min-h-[40px]">
+              {savingInbound ? "Saving..." : "Save inbound lead"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {subView === "pipeline" ? (
         <>
-          {/* Filters */}
+          {/* Audience Split + Filters */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: "all", label: "All audiences" },
+                  { key: "owners", label: "Property Owners" },
+                  { key: "seekers", label: "Rental Seekers" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setAudienceFilter(tab.key);
+                    setPage(1);
+                  }}
+                  className={`min-h-[34px] rounded-full px-3.5 text-xs font-semibold ${
+                    audienceFilter === tab.key
+                      ? "bg-[#262924] text-[#FFFFFF]"
+                      : "border border-[#D8D3C7] bg-[#FFFFFF] text-[#262924] hover:bg-[#F5F3EE]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              aria-label="Filter leads by acquisition channel"
+              value={channelFilter}
+              onChange={(e) => {
+                setChannelFilter(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[36px] rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-xs font-medium"
+            >
+              <option value="all">All acquisition channels</option>
+              <option value="direct">Website / Direct</option>
+              <option value="meta">Meta / Instagram Ads</option>
+              <option value="google">Google Search Ads</option>
+              <option value="portal">Rental Portals (99acres / Housing / Magicbricks)</option>
+              <option value="phone">Inbound Phone Call</option>
+              <option value="whatsapp">Inbound WhatsApp</option>
+              <option value="referral">Society Referral</option>
+            </select>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
               <Search
@@ -286,7 +537,7 @@ export function LeadPipelineTab({
                 No leads matched your active filters.
               </div>
             ) : (
-              filteredLeads.map((lead) => {
+              pagedLeads.map((lead) => {
                 const draft = drafts[lead.id] || {
                   stage: lead.stage,
                   assignedCoordinator: lead.assignedCoordinator,
@@ -559,6 +810,34 @@ export function LeadPipelineTab({
               })
             )}
           </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-[#D8D3C7] pt-4 text-sm">
+              <p className="text-[#5C635A]">
+                Showing {(safePage - 1) * PAGE_SIZE + 1} to{" "}
+                {Math.min(safePage * PAGE_SIZE, filteredLeads.length)} of{" "}
+                {filteredLeads.length} leads
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#262924] disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#262924] disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </>
       ) : (
         /* Follow-Up Task Queue */
