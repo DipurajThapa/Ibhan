@@ -4,7 +4,7 @@ import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { SITE_CONFIG } from "@/config/site";
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 interface CallbackModalProps {
   open: boolean;
@@ -13,13 +13,45 @@ interface CallbackModalProps {
 }
 
 export function CallbackModal({ open, onClose, sourcePage }: CallbackModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+      previousFocusRef.current?.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -35,7 +67,10 @@ export function CallbackModal({ open, onClose, sourcePage }: CallbackModalProps)
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[92dvh] w-full max-w-[580px] overflow-y-auto rounded-[16px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 shadow-xl sm:p-8">
+      <div
+        ref={dialogRef}
+        className="max-h-[92dvh] w-full max-w-[580px] overflow-y-auto rounded-[16px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 shadow-xl sm:p-8"
+      >
         <div className="flex items-start justify-between gap-4 border-b border-[#EAE6DD] pb-4">
           <div>
             <p className="type-eyebrow text-[#3D5266]">Quick call back</p>
@@ -47,6 +82,7 @@ export function CallbackModal({ open, onClose, sourcePage }: CallbackModalProps)
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             aria-label="Close call back window"
             onClick={onClose}

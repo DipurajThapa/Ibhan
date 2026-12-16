@@ -1,4 +1,5 @@
 import { checkRateLimit, clientAddress } from "@/lib/api/rateLimit";
+import { inTransaction } from "@/lib/db/client";
 import { readJson } from "@/lib/api/readJson";
 import { agreementsRepository } from "@/lib/repositories/agreementsRepository";
 import { NextResponse } from "next/server";
@@ -53,11 +54,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = agreementsRepository.signByToken(
+    const result = inTransaction(() => agreementsRepository.signByToken(
       String(body.token || ""),
       String(body.signerName || ""),
       clientAddress(request)
-    );
+    ));
     if (!result.ok) {
       return NextResponse.json(result, { status: 400 });
     }

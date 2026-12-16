@@ -1,3 +1,4 @@
+import { inTransaction } from "@/lib/db/client";
 import { readJson } from "@/lib/api/readJson";
 import { requireAdminMutationApi } from "@/lib/auth/session";
 import { rentalWorkflowRepository } from "@/lib/repositories/rentalWorkflowRepository";
@@ -23,13 +24,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const res = rentalWorkflowRepository.closeRentalDeal({
+    const res = inTransaction(() => rentalWorkflowRepository.closeRentalDeal({
       applicationId,
       leadId,
-      startDate: body.startDate,
+      startDate: body.startDate!,
       endDate: body.endDate,
       adminEmail: auth.user.email,
-    });
+    }));
     if (!res.ok) return NextResponse.json(res, { status: 400 });
     return NextResponse.json(res, { status: 200 });
   } catch {

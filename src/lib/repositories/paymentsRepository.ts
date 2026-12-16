@@ -38,6 +38,7 @@ export interface PaymentRecord {
   upiUri: string;
   customerUtr: string;
   paymentToken: string;
+  tokenExpiresAt: string;
   status: PaymentStatus;
   verifiedBy: string;
   verifiedAt: string;
@@ -61,6 +62,7 @@ function mapRow(row: Record<string, unknown>): PaymentRecord {
     upiUri: String(row.upi_uri),
     customerUtr: String(row.customer_utr || ""),
     paymentToken: String(row.payment_token),
+    tokenExpiresAt: String(row.token_expires_at || ""),
     status: String(row.status) as PaymentStatus,
     verifiedBy: String(row.verified_by || ""),
     verifiedAt: String(row.verified_at || ""),
@@ -68,6 +70,29 @@ function mapRow(row: Record<string, unknown>): PaymentRecord {
     notes: String(row.notes || ""),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+  };
+}
+
+function configuredCompanyVpa() {
+  const vpa = process.env.IBHAN_UPI_VPA?.trim() || "";
+  return /^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(vpa) ? vpa : "";
+}
+
+export function checkoutDetails(payment: PaymentRecord) {
+  const canPay = payment.status === "requested" && payment.recipientType === "ibhan"
+    && payment.upiVpa === configuredCompanyVpa();
+  const upiVpa = canPay ? payment.upiVpa : "";
+  return {
+    referenceId: payment.referenceId,
+    purpose: payment.purpose,
+    recipientType: payment.recipientType,
+    amountInr: payment.amountInr,
+    upiVpa,
+    upiUri: upiVpa ? buildUpiUri(upiVpa, payment.amountInr, payment.referenceId) : "",
+    customerUtr: payment.customerUtr,
+    status: payment.status,
+    receiptNumber: payment.receiptNumber,
+    verifiedAt: payment.verifiedAt,
   };
 }
 
@@ -95,6 +120,7 @@ export const paymentsRepository = {
   }): PaymentRecord {
     const db = getDb();
     const nowIso = new Date().toISOString();
+    const tokenExpiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
     const referenceId = generateReferenceId("IBH-PAY");
     const paymentToken = randomBytes(24).toString("hex");
     const amount = Math.max(1, Math.round(Number(input.amountInr)));
@@ -103,16 +129,17 @@ export const paymentsRepository = {
       (input.purpose === "security_deposit" || input.purpose === "initial_rent"
         ? "owner"
         : "ibhan");
-    const upiVpa = process.env.IBHAN_UPI_VPA?.trim() || "ibhan.joka@upi";
-    const upiUri = buildUpiUri(upiVpa, amount, referenceId);
+    // Owner beneficiaries are confirmed offline until a per-property account exists.
+    const upiVpa = recipientType === "ibhan" ? configuredCompanyVpa() : "";
+    const upiUri = upiVpa ? buildUpiUri(upiVpa, amount, referenceId) : "";
 
     const info = db
       .prepare(
         `INSERT INTO payments (
            reference_id, agreement_id, lead_id, property_id, purpose, recipient_type, amount_inr,
-           upi_vpa, upi_uri, customer_utr, payment_token, status, verified_by,
+           upi_vpa, upi_uri, customer_utr, payment_token, token_expires_at, status, verified_by,
            verified_at, receipt_number, notes, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'requested', '', '', '', '', ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'requested', '', '', '', '', ?, ?)`
       )
       .run(
         referenceId,
@@ -125,6 +152,7 @@ export const paymentsRepository = {
         upiVpa,
         upiUri,
         paymentToken,
+        tokenExpiresAt,
         nowIso,
         nowIso
       );
@@ -142,8 +170,8 @@ export const paymentsRepository = {
           text: [
             `Hello ${input.customerName || "Owner"},`,
             `Your UPI payment request of Rs. ${amount.toLocaleString("en-IN")} is ready.`,
-            `Open your payment page to pay via UPI and submit your transaction reference: ${payUrl}`,
-            `Once you share your UTR reference, our team verifies it against our bank statement and sends your receipt.`,
+            `Confirm the beneficiary before paying. View payment details and submit your reference: ${payUrl}`,
+            `Once you share your UTR reference, our team checks the beneficiary’s bank confirmation and sends your receipt.`,
             `Warm regards,`,
             SITE_CONFIG.brandName,
           ].join("\n"),
@@ -192,6 +220,20 @@ export const paymentsRepository = {
     if (existing.status === "verified") {
       return { ok: true, payment: existing };
     }
+    if (
+      existing.status === "requested" &&
+      existing.tokenExpiresAt &&
+      existing.tokenExpiresAt < new Date().toISOString()
+    ) {
+      return {
+        ok: false,
+        error: "This payment link has expired. Contact your Ibhan coordinator for an updated payment request.",
+      };
+    }
+    if (existing.status === "reference_submitted") {
+      if (existing.customerUtr === utr.trim()) return { ok: true, payment: existing };
+      return { ok: false, error: "A reference is already under review. Please contact your coordinator." };
+    }
     const cleanUtr = utr.trim().replace(/\s+/g, "");
     if (!/^[a-zA-Z0-9]{8,32}$/.test(cleanUtr)) {
       return {
@@ -202,11 +244,14 @@ export const paymentsRepository = {
 
     const db = getDb();
     const nowIso = new Date().toISOString();
-    db.prepare(
+    const saved = db.prepare(
       `UPDATE payments
        SET customer_utr = ?, status = 'reference_submitted', notes = '', updated_at = ?
-       WHERE id = ?`
-    ).run(cleanUtr, nowIso, existing.id);
+       WHERE id = ? AND status IN ('requested','rejected')
+         AND NOT EXISTS (SELECT 1 FROM payments WHERE customer_utr = ? COLLATE NOCASE
+                         AND status IN ('reference_submitted','verified'))`
+    ).run(cleanUtr, nowIso, existing.id, cleanUtr);
+    if (!saved.changes) return { ok: false, error: "Could not match this reference. Contact your coordinator." };
 
     if (existing.leadId) {
       db.prepare(
@@ -214,8 +259,8 @@ export const paymentsRepository = {
          VALUES (?, 'customer:payment', 'utr_submitted', ?, ?, ?)`
       ).run(
         existing.leadId,
-        `Customer submitted UPI reference ${cleanUtr} for ${existing.referenceId} (awaiting bank verification)`,
-        JSON.stringify({ paymentRef: existing.referenceId, utr: cleanUtr }),
+        `Customer submitted a payment reference for ${existing.referenceId} (awaiting bank verification)`,
+        JSON.stringify({ paymentRef: existing.referenceId }),
         nowIso
       );
     }
@@ -232,6 +277,7 @@ export const paymentsRepository = {
     const existing = this.getById(id);
     if (!existing) return null;
 
+    if (existing.status === "verified") return existing;
     const db = getDb();
     const now = new Date();
     const nowIso = now.toISOString();
@@ -250,7 +296,7 @@ export const paymentsRepository = {
       eventType: "admin_mutation",
       actor: adminEmail,
       target: `payment:${existing.referenceId}`,
-      details: `Verified payment Rs. ${existing.amountInr} (UTR: ${existing.customerUtr || "manual"}, Receipt: ${receiptNumber})`,
+      details: `Verified payment Rs. ${existing.amountInr} (Receipt: ${receiptNumber})`,
     });
 
     if (existing.leadId) {

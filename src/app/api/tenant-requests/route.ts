@@ -8,6 +8,7 @@ import {
   verifyFileSignature,
 } from "@/lib/api/validation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { operationsRepository } from "@/lib/repositories/operationsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { verifySameOrigin } from "@/lib/security/csrf";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
@@ -84,11 +85,22 @@ export async function POST(request: Request) {
       });
     }
 
+    if (user.role === "tenant" && operationsRepository.hasEndedTenancyOnly(user.id)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Your tenancy has ended. Contact the Ibhan Joka desk if you need historical records.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const activeTenancy = operationsRepository.getActiveTenancyForResident(user.id);
     const tenantName = String(body.tenantName || user.fullName).trim();
     const phone = normalizePhone(String(body.phone || user.phone));
-    // The flat comes from the account, so nobody can file a request for another home.
+    // Prefer verified active tenancy label; fall back to account reference for legacy resident fixtures
     const propertyReference = String(
-      user.propertyReference || body.propertyReference || ""
+      activeTenancy?.propertyLabel || user.propertyReference || body.propertyReference || ""
     ).trim();
     const description = String(body.description || "").trim();
 
@@ -156,6 +168,8 @@ export async function POST(request: Request) {
 
     const payload: TenantRequestPayload = {
       userId: user.id,
+      propertyId: activeTenancy?.propertyId ?? null,
+      tenancyId: activeTenancy?.id ?? null,
       tenantName: tenantName.slice(0, 120),
       phone,
       propertyReference: propertyReference.slice(0, 160),

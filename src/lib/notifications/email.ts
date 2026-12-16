@@ -54,6 +54,7 @@ export async function sendTransactionalEmail(
         html:
           message.html ||
           `<div style="font-family:sans-serif;line-height:1.6;color:#1E211D;max-width:600px">${message.text
+            .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
             .split("\n")
             .map((line) => (line.trim() ? `<p>${line}</p>` : ""))
             .join("")}</div>`,

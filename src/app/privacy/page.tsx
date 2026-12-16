@@ -78,8 +78,10 @@ export default function PrivacyPage() {
                 To understand which pages and listings lead to enquiries, we
                 record lightweight first-party events (such as listing views,
                 form submissions, and booking completions) along with campaign
-                tags in session storage. We never place your name, phone number,
-                email, or payment references into analytics records.
+                tags on our server. Your browser also keeps campaign tags, ad
+                click identifiers and a visit identifier in session storage so
+                we can connect enquiries to their source. We exclude private
+                signing, checkout and account pages from funnel tracking.
               </p>
               <p>
                 Forms offer an optional, unchecked-by-default box to remember

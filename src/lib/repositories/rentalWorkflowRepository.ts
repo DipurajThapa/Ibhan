@@ -1,3 +1,4 @@
+import { releaseUnusedHold } from "@/lib/repositories/listingAvailability";
 import { SITE_CONFIG } from "@/config/site";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
 import { getDb, inTransaction } from "@/lib/db/client";
@@ -339,7 +340,14 @@ export const rentalWorkflowRepository = {
            LIMIT 1`
         )
         .get(input.listingId, nowIso);
-      if (clash) return { conflict: true as const };
+      const available = db.prepare(`SELECT 1 FROM rental_listings l
+        WHERE l.id = ? AND l.verified = 1 AND l.status IN ('published','hold_pending_approval')
+        AND NOT EXISTS (SELECT 1 FROM rental_applications WHERE listing_id = l.id
+          AND status IN ('owner_approved','onboarded') AND id IS NOT ?)`).get(input.listingId, input.applicationId ?? null);
+      const matching = !input.applicationId || db.prepare(`SELECT 1 FROM rental_applications
+        WHERE id = ? AND listing_id = ? AND lead_id = ? AND status IN ('submitted','screening','owner_approved')`)
+        .get(input.applicationId, input.listingId, input.leadId ?? null);
+      if (clash || !available || !matching) return { conflict: true as const };
 
       const info = db
         .prepare(
@@ -375,7 +383,7 @@ export const rentalWorkflowRepository = {
       return {
         ok: false,
         conflict: true,
-        error: "This property already has an active reservation.",
+        error: "This property is unavailable or the application does not match.",
       };
     }
 
@@ -400,9 +408,7 @@ export const rentalWorkflowRepository = {
       db.prepare(
         "UPDATE property_reservations SET status = ?, updated_at = ? WHERE id = ?"
       ).run(nextStatus, nowIso, reservationId);
-      db.prepare(
-        "UPDATE rental_listings SET status = 'published', updated_at = ? WHERE id = ? AND status = 'hold_pending_approval'"
-      ).run(nowIso, Number(row.listing_id));
+      releaseUnusedHold(Number(row.listing_id), nowIso);
     });
     recordSecurityEvent({
       eventType: "admin_mutation",
@@ -432,6 +438,7 @@ export const rentalWorkflowRepository = {
         handover: HandoverChecklistRecord;
         revenueSummary: { ibhanRevenueInr: number; ownerFundsInr: number };
         redirectedLeadsCount: number;
+        initialPassword?: string;
       }
     | { ok: false; error: string } {
     const db = getDb();
@@ -439,6 +446,9 @@ export const rentalWorkflowRepository = {
       .prepare("SELECT * FROM rental_applications WHERE id = ? LIMIT 1")
       .get(input.applicationId);
     if (!app) return { ok: false, error: "Rental application not found." };
+    if (Number(app.lead_id) !== input.leadId) {
+      return { ok: false, error: "The selected application belongs to a different lead." };
+    }
     if (String(app.status) !== "owner_approved") {
       return { ok: false, error: "Owner approval must be recorded before closing the deal." };
     }
@@ -448,18 +458,22 @@ export const rentalWorkflowRepository = {
 
     const signedAgreement = db
       .prepare(
-        `SELECT id FROM agreements
-         WHERE lead_id = ? AND template_type = 'leave_and_license' AND status = 'signed'
-         LIMIT 1`
+        `SELECT id, monthly_fee, security_deposit FROM agreements
+         WHERE (application_id = ? OR (application_id IS NULL AND lead_id = ?))
+           AND template_type = 'leave_and_license'
+           AND status = 'signed'
+         ORDER BY id DESC LIMIT 1`
       )
-      .get(input.leadId);
+      .get(input.applicationId, input.leadId) as
+      | { id: number; monthly_fee?: number; security_deposit?: number }
+      | undefined;
     if (!signedAgreement) {
       return { ok: false, error: "Signed Leave and License agreement is required before deal closure." };
     }
 
     const verifiedPayments = db
       .prepare(
-        `SELECT amount_inr, recipient_type, purpose FROM payments
+        `SELECT agreement_id, amount_inr, recipient_type, purpose FROM payments
          WHERE lead_id = ? AND status = 'verified'`
       )
       .all(input.leadId);
@@ -470,9 +484,18 @@ export const rentalWorkflowRepository = {
          LIMIT 1`
       )
       .get(input.leadId) as { id?: number; amount_inr?: number } | undefined;
+    let verifiedDepositForAgreement = 0;
     const hasVerifiedRentalSettlement = verifiedPayments.some((p) => {
+      if (p.agreement_id !== signedAgreement.id) return false;
       const purpose = String(p.purpose || "");
-      return purpose === "security_deposit" || purpose === "first_month_rent";
+      const okPurpose =
+        purpose === "security_deposit" ||
+        purpose === "initial_rent" ||
+        purpose === "first_month_rent";
+      if (okPurpose && purpose === "security_deposit") {
+        verifiedDepositForAgreement += Number(p.amount_inr || 0);
+      }
+      return okPurpose;
     });
     if (pendingDeposit) {
       return {
@@ -484,6 +507,17 @@ export const rentalWorkflowRepository = {
       return {
         ok: false,
         error: "A verified security deposit or first-month rent payment is required before deal closure (an onboarding fee alone cannot close a tenancy).",
+      };
+    }
+    const requiredDeposit = Number(signedAgreement.security_deposit || 0);
+    if (
+      requiredDeposit > 0 &&
+      verifiedDepositForAgreement > 0 &&
+      verifiedDepositForAgreement < requiredDeposit
+    ) {
+      return {
+        ok: false,
+        error: `Verified security deposit (₹${verifiedDepositForAgreement.toLocaleString("en-IN")}) is less than the signed agreement deposit requirement (₹${requiredDeposit.toLocaleString("en-IN")}).`,
       };
     }
 
@@ -505,8 +539,6 @@ export const rentalWorkflowRepository = {
       {
         startDate: input.startDate.trim(),
         endDate: input.endDate?.trim(),
-        skipGate: true,
-        leadId: input.leadId,
       }
     );
     if (!onboarded.ok) return onboarded;
@@ -569,6 +601,7 @@ export const rentalWorkflowRepository = {
             `Hello ${String(app.applicant_name)},`,
             `Your rental agreement and verified payments are complete, and your move-in starts on ${input.startDate.trim()}.`,
             `Our local coordinator will meet you for key handover, room inspection photos, and the electricity meter reading.`,
+            `You can sign in to the Ibhan Resident Portal at ${SITE_CONFIG.siteUrl}/tenant-support once our team activates your move-in access.`,
             `Warm regards,`,
             SITE_CONFIG.brandName,
           ].join("\n"),
@@ -583,6 +616,7 @@ export const rentalWorkflowRepository = {
       handover: mapHandover(handoverRow!),
       revenueSummary: { ibhanRevenueInr, ownerFundsInr },
       redirectedLeadsCount: otherLeads.length,
+      initialPassword: onboarded.initialPassword,
     };
   },
 
@@ -695,11 +729,12 @@ export const rentalWorkflowRepository = {
     }
     const db = getDb();
     const lead = db
-      .prepare("SELECT id, whatsapp_consent FROM crm_leads WHERE id = ? LIMIT 1")
+      .prepare("SELECT id, stage, whatsapp_consent FROM crm_leads WHERE id = ? LIMIT 1")
       .get(input.leadId);
     if (!lead) return { ok: false, error: "Lead not found." };
 
     const nowIso = new Date().toISOString();
+    if (lead.stage === "won") return { ok: false, error: "A won lead cannot be marked lost." };
     const canNurture = Boolean(input.retainForNurturing && Number(lead.whatsapp_consent) === 1);
     const nextRentalStage: RentalPipelineStage = canNurture ? "nurturing" : "closed_lost";
 
@@ -724,6 +759,32 @@ export const rentalWorkflowRepository = {
            AND status IN ('pending', 'retrying')`
       ).run(nowIso, input.leadId);
 
+      // Withdraw any open applications by this lead and void un-signed agreements
+      const openApps = db
+        .prepare(
+          `SELECT id, listing_id, status FROM rental_applications
+           WHERE lead_id = ? AND status IN ('submitted', 'screening', 'owner_approved')`
+        )
+        .all(input.leadId) as Array<{ id: number; listing_id: number; status: string }>;
+      if (openApps.length > 0) {
+        db.prepare(
+          `UPDATE rental_applications
+           SET status = 'withdrawn', updated_at = ?
+           WHERE lead_id = ? AND status IN ('submitted', 'screening', 'owner_approved')`
+        ).run(nowIso, input.leadId);
+        for (const appRow of openApps) {
+          if (appRow.status === "owner_approved") {
+            releaseUnusedHold(Number(appRow.listing_id), nowIso);
+          }
+        }
+      }
+
+      db.prepare(
+        `UPDATE agreements
+         SET status = 'voided', updated_at = ?
+         WHERE lead_id = ? AND status = 'issued'`
+      ).run(nowIso, input.leadId);
+
       // Release any active property reservations held by this lead
       const activeRes = db
         .prepare(
@@ -734,9 +795,7 @@ export const rentalWorkflowRepository = {
         db.prepare(
           "UPDATE property_reservations SET status = 'cancelled', updated_at = ? WHERE id = ?"
         ).run(nowIso, Number(r.id));
-        db.prepare(
-          "UPDATE rental_listings SET status = 'published', updated_at = ? WHERE id = ? AND status = 'hold_pending_approval'"
-        ).run(nowIso, Number(r.listing_id));
+        releaseUnusedHold(Number(r.listing_id), nowIso);
       }
 
       db.prepare(

@@ -204,53 +204,6 @@ export async function requireAdminMutationApi(request: Request): Promise<
   return requireAdminApi();
 }
 
-export async function requireStaffApi(): Promise<
-  | { user: AuthUser; errorResponse?: never }
-  | { user?: never; errorResponse: NextResponse }
-> {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return {
-      errorResponse: NextResponse.json(
-        { error: "Authentication required. Please sign in as Ibhan staff." },
-        { status: 401 }
-      ),
-    };
-  }
-  if (user.role !== "admin" && user.role !== "agent") {
-    recordSecurityEvent({
-      eventType: "rbac_denied",
-      actor: user.email,
-      target: "staff_api",
-      details: `Role ${user.role} denied staff API access`,
-    });
-    return {
-      errorResponse: NextResponse.json(
-        { error: "Ibhan staff or administrator access required." },
-        { status: 403 }
-      ),
-    };
-  }
-  return { user };
-}
-
-export async function requireStaffMutationApi(request: Request): Promise<
-  | { user: AuthUser; errorResponse?: never }
-  | { user?: never; errorResponse: NextResponse }
-> {
-  const csrfError = verifySameOrigin(request);
-  if (csrfError) {
-    recordSecurityEvent({
-      eventType: "csrf_blocked",
-      actor: "unknown",
-      target: new URL(request.url).pathname,
-      details: "Cross-origin staff mutation blocked",
-    });
-    return { errorResponse: csrfError };
-  }
-  return requireStaffApi();
-}
-
 export function clearSessionCookie(
   response: NextResponse,
   request?: Request

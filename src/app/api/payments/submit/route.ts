@@ -1,7 +1,7 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
 import { getDb } from "@/lib/db/client";
-import { paymentsRepository } from "@/lib/repositories/paymentsRepository";
+import { checkoutDetails, paymentsRepository } from "@/lib/repositories/paymentsRepository";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
@@ -46,17 +46,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     payment: {
-      referenceId: payment.referenceId,
-      purpose: payment.purpose,
-      recipientType: payment.recipientType,
-      amountInr: payment.amountInr,
-      upiVpa: payment.upiVpa,
-      upiUri: payment.upiUri,
-      customerUtr: payment.customerUtr,
-      status: payment.status,
-      receiptNumber: payment.receiptNumber,
-      verifiedAt: payment.verifiedAt,
-      notes: payment.notes,
+      ...checkoutDetails(payment),
       outstandingPayments,
     },
   });
@@ -80,7 +70,7 @@ export async function POST(request: Request) {
     if (!result.ok) {
       return NextResponse.json(result, { status: 400 });
     }
-    return NextResponse.json({ ok: true, payment: result.payment }, { status: 200 });
+    return NextResponse.json({ ok: true, payment: checkoutDetails(result.payment) }, { status: 200 });
   } catch {
     return NextResponse.json(
       { ok: false, error: "Could not save your transaction reference right now." },

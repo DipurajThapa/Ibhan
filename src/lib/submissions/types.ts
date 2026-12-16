@@ -40,6 +40,8 @@ export interface TenantAttachment {
 
 export interface TenantRequestPayload {
   userId?: number;
+  propertyId?: number | null;
+  tenancyId?: number | null;
   tenantName: string;
   phone: string;
   propertyReference: string;

@@ -34,6 +34,7 @@ interface AgentAppointmentRow {
 
 export function AgentWorkspaceClient({ user }: { user: AuthUser }) {
   const router = useRouter();
+  const [properties, setProperties] = useState<Array<{ id: number; code: string; society: string }>>([]);
   const [leads, setLeads] = useState<AgentLeadRow[]>([]);
   const [appointments, setAppointments] = useState<AgentAppointmentRow[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
@@ -74,14 +75,19 @@ export function AgentWorkspaceClient({ user }: { user: AuthUser }) {
   useEffect(() => {
     let active = true;
     fetchOrExplain("/api/agent/workspace")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not open the workspace. Sign in again or contact the administrator.");
+        return res.json();
+      })
       .then(
         (data: {
+          properties?: typeof properties;
           leads?: AgentLeadRow[];
           appointments?: AgentAppointmentRow[];
           consultations?: ConsultationRecord[];
         }) => {
           if (!active) return;
+          setProperties(data.properties || []);
           setLeads(data.leads || []);
           setAppointments(data.appointments || []);
           setConsultations(data.consultations || []);
@@ -552,20 +558,22 @@ export function AgentWorkspaceClient({ user }: { user: AuthUser }) {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="insp-prop" className="field-label">
-                      Property ID
+                      Assigned property
                     </label>
-                    <input
+                    <select
                       id="insp-prop"
-                      type="number"
-                      min={1}
                       required
-                      placeholder="e.g. 1"
                       value={inspectionForm.propertyId}
                       onChange={(e) =>
                         setInspectionForm({ ...inspectionForm, propertyId: e.target.value })
                       }
                       className="field"
-                    />
+                    >
+                      <option value="">{properties.length ? "Select property" : "No assigned properties"}</option>
+                      {properties.map((property) => (
+                        <option key={property.id} value={property.id}>{property.code} · {property.society}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="insp-date" className="field-label">

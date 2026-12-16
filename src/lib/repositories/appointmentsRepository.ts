@@ -167,79 +167,36 @@ export const appointmentsRepository = {
     const cleanEmail = (input.email || "").trim().toLowerCase();
     const tail = phoneTail10(cleanPhone);
 
-    // Prevent double-booking inside a single transaction
-    const outcome = inTransaction(() => {
-      const clash = db
-        .prepare(
-          `SELECT id FROM appointments
-           WHERE scheduled_date = ? AND time_slot = ? AND status IN ('scheduled', 'confirmed')
-           LIMIT 1`
-        )
-        .get(cleanDate, cleanSlot);
-      if (clash) {
-        return { conflict: true as const };
+    // Resolve an existing matching lead before acquiring slot lock (only if phone/email match)
+    let existingLeadId: number | null = null;
+    if (input.leadReferenceId) {
+      const byRef = db
+        .prepare("SELECT id, phone, email FROM crm_leads WHERE reference_id = ? LIMIT 1")
+        .get(input.leadReferenceId.trim()) as
+        | { id?: number; phone?: string; email?: string }
+        | undefined;
+      if (byRef?.id) {
+        const refTail = phoneTail10(String(byRef.phone || ""));
+        const refEmail = String(byRef.email || "").trim().toLowerCase();
+        if (
+          (tail && refTail && refTail === tail) ||
+          (cleanEmail && refEmail && refEmail === cleanEmail)
+        ) {
+          existingLeadId = Number(byRef.id);
+        }
       }
-
-      // Link to existing CRM lead (by referenceId, phone tail, or email) to avoid duplicates
-      let leadId: number | null = null;
-      if (input.leadReferenceId) {
-        const byRef = db
-          .prepare("SELECT id FROM crm_leads WHERE reference_id = ? LIMIT 1")
-          .get(input.leadReferenceId.trim());
-        if (byRef?.id) leadId = Number(byRef.id);
-      }
-
-      if (!leadId && tail) {
-        const candidates = db
-          .prepare("SELECT id, phone, email FROM crm_leads ORDER BY id DESC LIMIT 200")
-          .all();
-        const match = candidates.find(
-          (row) =>
-            phoneTail10(String(row.phone || "")) === tail ||
-            (cleanEmail && String(row.email || "").toLowerCase() === cleanEmail)
-        );
-        if (match?.id) leadId = Number(match.id);
-      }
-
-      return { conflict: false as const, existingLeadId: leadId };
-    });
-
-    if (outcome.conflict) {
-      return {
-        ok: false,
-        conflict: true,
-        error: "That slot was just booked. Please pick another available time.",
-      };
     }
 
-    let linkedLeadId = outcome.existingLeadId;
-    if (!linkedLeadId) {
-      const created = captureAndAutomateLead({
-        leadType:
-          input.appointmentType === "property_visit"
-            ? "property_visit"
-            : "owner_consultation",
-        persona:
-          input.appointmentType === "property_visit"
-            ? "prospective_tenant"
-            : undefined,
-        sourcePage: input.sourcePage || "appointment_booking",
-        fullName: input.fullName,
-        phone: cleanPhone,
-        email: cleanEmail,
-        locality: input.locality,
-        notes: input.notes,
-        metadata: {
-          ...(input.attribution || {}),
-          scheduledDate: cleanDate,
-          timeSlot: cleanSlot,
-          ...(input.listingSlug ? { listingSlug: input.listingSlug } : {}),
-        },
-      });
-      const row = db
-        .prepare("SELECT id FROM crm_leads WHERE reference_id = ? LIMIT 1")
-        .get(created.referenceId);
-      if (row?.id) linkedLeadId = Number(row.id);
+    if (!existingLeadId && (tail || cleanEmail)) {
+      const matched = db
+        .prepare(
+          `SELECT id FROM crm_leads
+           WHERE (? != '' AND LOWER(TRIM(email)) = ?)
+              OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
+           ORDER BY id DESC LIMIT 1`
+        )
+        .get(cleanEmail, cleanEmail, tail, tail) as { id?: number } | undefined;
+      if (matched?.id) existingLeadId = Number(matched.id);
     }
 
     const nowIso = new Date().toISOString();
@@ -250,31 +207,106 @@ export const appointmentsRepository = {
       input.appointmentType
     );
 
-    const info = db
-      .prepare(
-        `INSERT INTO appointments (
-          reference_id, lead_id, agent_id, manage_token, appointment_type, listing_slug, full_name, phone,
-          email, locality, scheduled_date, time_slot, status, reminder_status,
-          notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', 'pending', ?, ?, ?)`
-      )
-      .run(
-        referenceId,
-        linkedLeadId,
-        assignedAgent?.id ?? null,
-        manageToken,
-        input.appointmentType,
-        (input.listingSlug || "").trim().slice(0, 100),
-        input.fullName.trim().slice(0, 120),
-        cleanPhone,
-        cleanEmail.slice(0, 160),
-        input.locality.trim().slice(0, 160),
-        cleanDate,
-        cleanSlot,
-        (input.notes || "").trim().slice(0, 1000),
-        nowIso,
-        nowIso
-      );
+    // Atomic listing check + slot clash check + appointment insert inside ONE transaction
+    const txOutcome = inTransaction(() => {
+      if (input.listingSlug?.trim()) {
+        const listingRow = db
+          .prepare("SELECT id, status, verified FROM rental_listings WHERE slug = ? LIMIT 1")
+          .get(input.listingSlug.trim()) as
+          | { id?: number; status?: string; verified?: number }
+          | undefined;
+        if (
+          !listingRow ||
+          Number(listingRow.verified) !== 1 ||
+          String(listingRow.status) !== "published"
+        ) {
+          return { ok: false as const, reason: "unavailable" as const };
+        }
+      }
+
+      const clash = db
+        .prepare(
+          `SELECT id FROM appointments
+           WHERE scheduled_date = ? AND time_slot = ? AND status IN ('scheduled', 'confirmed')
+           LIMIT 1`
+        )
+        .get(cleanDate, cleanSlot);
+      if (clash) {
+        return { ok: false as const, reason: "slot_taken" as const };
+      }
+
+      let linkedLeadId = existingLeadId;
+      if (!linkedLeadId) {
+        const created = captureAndAutomateLead({
+          leadType:
+            input.appointmentType === "property_visit"
+              ? "property_visit"
+              : "owner_consultation",
+          persona:
+            input.appointmentType === "property_visit"
+              ? "prospective_tenant"
+              : undefined,
+          sourcePage: input.sourcePage || "appointment_booking",
+          fullName: input.fullName,
+          phone: cleanPhone,
+          email: cleanEmail,
+          locality: input.locality,
+          notes: input.notes,
+          metadata: {
+            ...(input.attribution || {}),
+            scheduledDate: cleanDate,
+            timeSlot: cleanSlot,
+            ...(input.listingSlug ? { listingSlug: input.listingSlug } : {}),
+          },
+        });
+        const row = db
+          .prepare("SELECT id FROM crm_leads WHERE reference_id = ? LIMIT 1")
+          .get(created.referenceId);
+        if (row?.id) linkedLeadId = Number(row.id);
+      }
+
+      const info = db
+        .prepare(
+          `INSERT INTO appointments (
+            reference_id, lead_id, agent_id, manage_token, appointment_type, listing_slug, full_name, phone,
+            email, locality, scheduled_date, time_slot, status, reminder_status,
+            notes, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', 'pending', ?, ?, ?)`
+        )
+        .run(
+          referenceId,
+          linkedLeadId,
+          assignedAgent?.id ?? null,
+          manageToken,
+          input.appointmentType,
+          (input.listingSlug || "").trim().slice(0, 100),
+          input.fullName.trim().slice(0, 120),
+          cleanPhone,
+          cleanEmail.slice(0, 160),
+          input.locality.trim().slice(0, 160),
+          cleanDate,
+          cleanSlot,
+          (input.notes || "").trim().slice(0, 1000),
+          nowIso,
+          nowIso
+        );
+
+      return { ok: true as const, id: Number(info.lastInsertRowid), linkedLeadId };
+    });
+
+    if (!txOutcome.ok) {
+      return {
+        ok: false,
+        conflict: true,
+        error:
+          txOutcome.reason === "unavailable"
+            ? "This flat is no longer available for visits. Please choose another verified flat on /rentals."
+            : "That slot was just booked. Please pick another available time.",
+      };
+    }
+
+    const linkedLeadId = txOutcome.linkedLeadId;
+    const savedId = txOutcome.id;
 
     if (cleanEmail) {
       const manageUrl = `${SITE_CONFIG.siteUrl}/appointments/manage?token=${encodeURIComponent(manageToken)}`;
@@ -355,7 +387,7 @@ export const appointmentsRepository = {
 
     const saved = db
       .prepare("SELECT * FROM appointments WHERE id = ? LIMIT 1")
-      .get(Number(info.lastInsertRowid));
+      .get(savedId);
 
     const whatsappUrl = buildWhatsAppUrl(
       `Hello Ibhan Property Management. I booked a ${input.appointmentType.replace(/_/g, " ")} for ${cleanDate} (${cleanSlot}) — ${input.locality}. Reference: ${referenceId}.`
@@ -426,6 +458,9 @@ export const appointmentsRepository = {
        SET scheduled_date = ?, time_slot = ?, status = 'scheduled', reminder_status = 'pending', updated_at = ?
        WHERE id = ?`
     ).run(newDate, newSlot, nowIso, existing.id);
+    db.prepare(`UPDATE automation_jobs SET status = 'cancelled', updated_at = ?
+      WHERE entity_id = ? AND event_type IN ('appointment_booked','appointment_approaching')
+        AND status IN ('pending','retrying')`).run(nowIso, existing.referenceId);
 
     if (existing.leadId) {
       db.prepare(
@@ -445,11 +480,16 @@ export const appointmentsRepository = {
   cancelByToken(token: string): { ok: true; appointment: AppointmentRecord } | { ok: false; error: string } {
     const existing = this.getByManageToken(token);
     if (!existing) return { ok: false, error: "Appointment link was not found." };
+    if (existing.status === "completed") return { ok: false, error: "This visit is already complete." };
+    if (existing.status === "cancelled") return { ok: true, appointment: existing };
     const db = getDb();
     const nowIso = new Date().toISOString();
     db.prepare(
       "UPDATE appointments SET status = 'cancelled', updated_at = ? WHERE id = ?"
     ).run(nowIso, existing.id);
+    db.prepare(`UPDATE automation_jobs SET status = 'cancelled', updated_at = ?
+      WHERE entity_id = ? AND event_type IN ('appointment_booked','appointment_approaching')
+        AND status IN ('pending','retrying')`).run(nowIso, existing.referenceId);
 
     if (existing.leadId) {
       db.prepare(

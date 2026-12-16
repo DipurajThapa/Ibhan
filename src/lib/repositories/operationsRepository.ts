@@ -1,7 +1,8 @@
 import { SITE_CONFIG } from "@/config/site";
 import type { AuthUser } from "@/lib/auth/session";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
-import { getDb } from "@/lib/db/client";
+import { getDb, inTransaction } from "@/lib/db/client";
+import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { listAccessiblePropertyIds } from "@/lib/security/propertyAccess";
 
 export interface InspectionRecord {
@@ -213,7 +214,7 @@ export const operationsRepository = {
       .prepare(
         `UPDATE owner_approvals
          SET status = ?, decided_by = ?, decided_at = ?, decision_notes = ?
-         WHERE id = ?`
+         WHERE id = ? AND status = 'pending'`
       )
       .run(decision, actorEmail, nowIso, notes.trim().slice(0, 400), id);
     if (Number(info.changes) === 0) return null;
@@ -385,11 +386,137 @@ export const operationsRepository = {
     return { properties, inspections, approvals, statements, agreements, payments };
   },
 
+  listRecentApprovalsAdmin() {
+    const db = getDb();
+    return db
+      .prepare(
+        `SELECT oa.*, p.code AS property_code, p.society, p.locality
+         FROM owner_approvals oa
+         JOIN properties p ON p.id = oa.property_id
+         ORDER BY oa.id DESC LIMIT 60`
+      )
+      .all();
+  },
+
+  updateExpenseLifecycle(
+    id: number,
+    adminEmail: string,
+    patch: {
+      expenseStatus: "quoted" | "invoiced" | "paid";
+      paidAmountInr?: number;
+      completionNotes?: string;
+    }
+  ) {
+    const db = getDb();
+    const existing = this.getApprovalById(id);
+    if (!existing) return null;
+    if (patch.expenseStatus !== "quoted" && existing.status !== "approved") {
+      return { error: "Only an owner-approved quote can be marked invoiced or paid." };
+    }
+    const paidAmount = Math.max(0, Math.round(Number(patch.paidAmountInr ?? existing.quotedAmountInr)));
+    db.prepare(
+      `UPDATE owner_approvals
+       SET expense_status = ?, paid_amount_inr = ?, completion_notes = ?
+       WHERE id = ?`
+    ).run(
+      patch.expenseStatus,
+      paidAmount,
+      (patch.completionNotes || "").trim().slice(0, 500),
+      id
+    );
+    recordSecurityEvent({
+      eventType: "admin_mutation",
+      actor: adminEmail,
+      target: `approval:${id}:expense`,
+      details: `Updated repair expense to ${patch.expenseStatus} (Rs. ${paidAmount})`,
+    });
+    return { approval: this.getApprovalById(id)! };
+  },
+
+  listActiveAndScheduledTenancies() {
+    const db = getDb();
+    return db
+      .prepare(
+        `SELECT t.id, t.property_id, t.tenant_user_id, t.monthly_rent, t.security_deposit,
+                t.start_date, t.end_date, t.status, p.code AS property_code, p.society,
+                u.full_name AS tenant_name, u.email AS tenant_email
+         FROM tenancies t
+         JOIN properties p ON p.id = t.property_id
+         JOIN users u ON u.id = t.tenant_user_id
+         ORDER BY t.status = 'active' DESC, t.id DESC
+         LIMIT 50`
+      )
+      .all();
+  },
+
+  closeTenancyAndRevokeAccess(
+    tenancyId: number,
+    input: {
+      keysReturned: boolean;
+      depositSettlementNotes?: string;
+      moveOutNotes?: string;
+      adminEmail: string;
+    }
+  ): { ok: true; tenancyId: number; revokedUser: boolean } | { ok: false; error: string } {
+    if (!input.keysReturned) {
+      return {
+        ok: false,
+        error: "Confirm key return before ending this tenancy and revoking portal access.",
+      };
+    }
+    const db = getDb();
+    const row = db
+      .prepare("SELECT * FROM tenancies WHERE id = ? LIMIT 1")
+      .get(tenancyId) as
+      | { id: number; property_id: number; tenant_user_id: number; status: string }
+      | undefined;
+    if (!row) return { ok: false, error: "Tenancy not found." };
+    if (row.status === "ended") {
+      return { ok: true, tenancyId, revokedUser: false };
+    }
+
+    const nowIso = new Date().toISOString();
+    const revokedUser = inTransaction(() => {
+      db.prepare("UPDATE tenancies SET status = 'ended', updated_at = ? WHERE id = ?").run(
+        nowIso,
+        tenancyId
+      );
+      db.prepare(
+        `UPDATE property_stakeholders
+         SET active = 0
+         WHERE property_id = ? AND user_id = ? AND stakeholder_role = 'active_tenant'`
+      ).run(row.property_id, row.tenant_user_id);
+
+      const remainingTenancies = db
+        .prepare(
+          `SELECT COUNT(*) AS total FROM tenancies
+           WHERE tenant_user_id = ? AND status IN ('active', 'scheduled')`
+        )
+        .get(row.tenant_user_id) as { total?: number };
+      const shouldDeactivateUser = Number(remainingTenancies?.total || 0) === 0;
+      if (shouldDeactivateUser) {
+        db.prepare(
+          "UPDATE users SET property_reference = '', active = 0 WHERE id = ? AND role = 'tenant'"
+        ).run(row.tenant_user_id);
+      }
+
+      recordSecurityEvent({
+        eventType: "admin_mutation",
+        actor: input.adminEmail,
+        target: `tenancy:${tenancyId}:close`,
+        details: `Ended tenancy #${tenancyId} (keys returned: yes; deposit: ${(input.depositSettlementNotes || "settled").slice(0, 120)}; notes: ${(input.moveOutNotes || "").slice(0, 120)})`,
+      });
+      return shouldDeactivateUser;
+    });
+
+    return { ok: true, tenancyId, revokedUser };
+  },
+
   getActiveTenancyForResident(userId: number) {
     const db = getDb();
     const row = db
       .prepare(
-        `SELECT t.id, t.monthly_rent, t.security_deposit, t.start_date, t.end_date, t.status,
+        `SELECT t.id, t.property_id, t.monthly_rent, t.security_deposit, t.start_date, t.end_date, t.status,
                 p.society, p.locality, p.unit_number, p.configuration
          FROM tenancies t
          JOIN properties p ON p.id = t.property_id
@@ -400,6 +527,7 @@ export const operationsRepository = {
     if (!row) return null;
     return {
       id: Number(row.id),
+      propertyId: Number(row.property_id),
       monthlyRent: Number(row.monthly_rent || 0),
       securityDeposit: Number(row.security_deposit || 0),
       startDate: String(row.start_date),
@@ -409,5 +537,19 @@ export const operationsRepository = {
         .filter(Boolean)
         .join(", "),
     };
+  },
+
+  hasEndedTenancyOnly(userId: number): boolean {
+    const db = getDb();
+    const row = db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+           SUM(CASE WHEN status = 'ended' THEN 1 ELSE 0 END) AS ended_count
+         FROM tenancies
+         WHERE tenant_user_id = ?`
+      )
+      .get(userId) as { active_count?: number; ended_count?: number } | undefined;
+    return Number(row?.ended_count || 0) > 0 && Number(row?.active_count || 0) === 0;
   },
 };

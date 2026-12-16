@@ -270,9 +270,17 @@ export const rentalListingsRepository = {
     return this.getById(id);
   },
 
-  delete(id: number): boolean {
+  delete(id: number): boolean | "linked" {
     const db = getDb();
-    const info = db.prepare("DELETE FROM rental_listings WHERE id = ?").run(id);
-    return Number(info.changes) > 0;
+    // Preserve history even if a child row arrives just before deletion.
+    const info = db.prepare(`
+      DELETE FROM rental_listings WHERE id = ? AND property_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM rental_applications WHERE listing_id = rental_listings.id)
+        AND NOT EXISTS (SELECT 1 FROM rental_offers WHERE listing_id = rental_listings.id)
+        AND NOT EXISTS (SELECT 1 FROM property_reservations WHERE listing_id = rental_listings.id)
+        AND NOT EXISTS (SELECT 1 FROM crm_leads WHERE listing_id = rental_listings.id)
+    `).run(id);
+    if (Number(info.changes)) return true;
+    return this.getById(id) ? "linked" : false;
   },
 };

@@ -404,8 +404,9 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                   >
                     <div>
                       <p className="text-base font-semibold text-[#262924]">
-                        {item.title} · ₹{item.quoted_amount_inr.toLocaleString("en-IN")}
+                        {data.properties.find((p) => p.id === item.property_id)?.code} · {item.title} · ₹{item.quoted_amount_inr.toLocaleString("en-IN")}
                       </p>
+                      {item.vendor_name && <p>Vendor · {item.vendor_name}</p>}
                       {item.description && (
                         <p className="mt-0.5 text-sm text-[#5C635A]">{item.description}</p>
                       )}
@@ -456,7 +457,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                   {data.inspections.map((ins) => (
                     <li key={ins.id} className="py-3">
                       <p className="font-semibold text-[#262924]">
-                        Visit on {ins.visit_date}
+                        {data.properties.find((p) => p.id === ins.property_id)?.code} · Visit on {ins.visit_date}
                         {ins.meter_reading ? ` · Meter: ${ins.meter_reading}` : ""}
                       </p>
                       <p className="mt-1 text-[#5C635A]">{ins.summary}</p>
@@ -480,7 +481,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                   {data.statements.map((st) => (
                     <li key={st.id} className="py-3">
                       <p className="font-semibold text-[#262924]">
-                        {st.period_month} · {st.inspections_count} visit(s)
+                        {data.properties.find((p) => p.id === st.property_id)?.code} · {st.period_month} · {st.inspections_count} visit(s)
                       </p>
                       <p className="type-figure mt-0.5 text-[#5C635A]">
                         Rent: ₹{st.rent_received_inr.toLocaleString("en-IN")} · Approved repairs: ₹

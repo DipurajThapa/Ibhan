@@ -63,11 +63,11 @@ export const onboardingRepository = {
     }
 
     const signedAgreement = db
-      .prepare("SELECT id FROM agreements WHERE lead_id = ? AND status = 'signed' LIMIT 1")
+      .prepare("SELECT id FROM agreements WHERE lead_id = ? AND template_type = 'property_management' AND status = 'signed' ORDER BY id DESC LIMIT 1")
       .get(input.leadId);
     const verifiedPayment = db
-      .prepare("SELECT id FROM payments WHERE lead_id = ? AND status = 'verified' LIMIT 1")
-      .get(input.leadId);
+      .prepare("SELECT id FROM payments WHERE lead_id = ? AND agreement_id = ? AND purpose = 'onboarding_fee' AND status = 'verified' LIMIT 1")
+      .get(input.leadId, signedAgreement?.id ?? null);
 
     const override = (input.overrideReason || "").trim();
     if ((!signedAgreement || !verifiedPayment) && !override) {
@@ -88,8 +88,11 @@ export const onboardingRepository = {
       let initialPassword: string | undefined;
 
       const existingUser = db
-        .prepare("SELECT id FROM users WHERE email = ? LIMIT 1")
+        .prepare("SELECT id, role, active FROM users WHERE email = ? LIMIT 1")
         .get(email);
+      if (existingUser && (existingUser.role !== "owner" || !existingUser.active)) {
+        return null;
+      }
       if (existingUser?.id) {
         ownerUserId = Number(existingUser.id);
       } else {
@@ -191,6 +194,7 @@ export const onboardingRepository = {
       return { propertyId, ownerUserId, initialPassword };
     });
 
+    if (!result) return { ok: false, error: "This email belongs to an inactive account or a different role." };
     return {
       ok: true,
       propertyId: result.propertyId,

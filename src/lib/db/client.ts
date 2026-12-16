@@ -49,9 +49,29 @@ function databasePath(): string {
   );
 }
 
-/** Saves everything or nothing. Must not be nested. */
+let txDepth = 0;
+
+/** Saves everything or nothing; re-entrant via SQLite SAVEPOINT when already in a transaction. */
 export function inTransaction<T>(work: () => T): T {
   const db = getDb();
+  if (txDepth > 0) {
+    const sp = `sp_${txDepth}`;
+    txDepth++;
+    db.exec(`SAVEPOINT ${sp}`);
+    try {
+      const result = work();
+      db.exec(`RELEASE SAVEPOINT ${sp}`);
+      return result;
+    } catch (error) {
+      db.exec(`ROLLBACK TO SAVEPOINT ${sp}`);
+      db.exec(`RELEASE SAVEPOINT ${sp}`);
+      throw error;
+    } finally {
+      txDepth--;
+    }
+  }
+
+  txDepth++;
   db.exec("BEGIN IMMEDIATE");
   try {
     const result = work();
@@ -60,6 +80,8 @@ export function inTransaction<T>(work: () => T): T {
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    txDepth--;
   }
 }
 

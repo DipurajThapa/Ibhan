@@ -41,7 +41,7 @@ export async function GET() {
         .prepare(
           `SELECT id, reference_id, lead_id, appointment_type, full_name, phone, locality, scheduled_date, time_slot, status
            FROM appointments
-           ORDER BY scheduled_date ASC, time_slot ASC LIMIT 40`
+           ORDER BY status IN ('scheduled','confirmed') DESC, scheduled_date ASC, time_slot ASC LIMIT 40`
         )
         .all()
     : db
@@ -49,11 +49,18 @@ export async function GET() {
           `SELECT id, reference_id, lead_id, appointment_type, full_name, phone, locality, scheduled_date, time_slot, status
            FROM appointments
            WHERE agent_id = ?
-           ORDER BY scheduled_date ASC, time_slot ASC LIMIT 40`
+           ORDER BY status IN ('scheduled','confirmed') DESC, scheduled_date ASC, time_slot ASC LIMIT 40`
         )
         .all(user.id);
 
+  const properties = db.prepare(`
+    SELECT id, code, society FROM properties p WHERE ? = 'admin' OR EXISTS (
+      SELECT 1 FROM property_stakeholders WHERE property_id = p.id
+        AND user_id = ? AND stakeholder_role = 'assigned_agent' AND active = 1
+    ) ORDER BY society, code
+  `).all(user.role, user.id);
+
   const consultations = agentsRepository.listConsultationsForAgent(user.id, isAdmin);
 
-  return NextResponse.json({ ok: true, leads, appointments, consultations });
+  return NextResponse.json({ ok: true, leads, appointments, consultations, properties });
 }

@@ -1,5 +1,6 @@
+import { hasCommitment } from "@/lib/repositories/listingAvailability";
 import { readJson } from "@/lib/api/readJson";
-import { requireStaffMutationApi } from "@/lib/auth/session";
+import { requireAdminMutationApi } from "@/lib/auth/session";
 import {
   rentalListingsRepository,
   type RentalListingInput,
@@ -11,7 +12,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffMutationApi(request);
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -22,6 +23,9 @@ export async function PATCH(
 
   try {
     const body = (await readJson(request)) as Partial<RentalListingInput>;
+    if (body.status && body.status !== rentalListingsRepository.getById(listingId)?.status && hasCommitment(listingId)) {
+      return NextResponse.json({ ok: false, error: "Resolve the reservation, approval or tenancy before changing availability." }, { status: 409 });
+    }
     const updated = rentalListingsRepository.update(listingId, body);
     if (!updated) {
       return NextResponse.json({ ok: false, error: "Listing not found." }, { status: 404 });
@@ -48,7 +52,7 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffMutationApi(request);
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -58,6 +62,12 @@ export async function DELETE(
   }
 
   const deleted = rentalListingsRepository.delete(listingId);
+  if (deleted === "linked") {
+    return NextResponse.json(
+      { ok: false, error: "This listing has linked records. Keep it off the market instead of deleting it." },
+      { status: 409 }
+    );
+  }
   if (!deleted) {
     return NextResponse.json({ ok: false, error: "Listing not found." }, { status: 404 });
   }

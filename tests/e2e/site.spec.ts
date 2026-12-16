@@ -525,8 +525,14 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
   });
 
   test("End-to-end 5 Client Lead Forms -> Automated Scoring/Routing -> Admin Lead Pipeline, Task Completion & CSV Export", async ({
-    page,
+    page, request,
   }) => {
+    // An active field coordinator takes priority over the default team labels.
+    expect((await request.post("/api/auth/login", {
+      data: { email: "admin@ibhan.in", password: process.env.ADMIN_PASSWORD },
+    })).status()).toBe(200);
+    const { agents } = await (await request.get("/api/admin/agents")).json();
+    const coordinator = agents.find((agent: { role: string }) => agent.role === "agent")?.fullName;
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1. Vacant flat on /property-management from a number outside India => high priority
@@ -538,7 +544,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       button: "Send my request",
     });
     await expect(careReceipt).toContainText("IBH-LD-");
-    await expect(careReceipt).toContainText("Dipuraj Thapa");
+    await expect(careReceipt).toContainText(coordinator ?? "Dipuraj Thapa");
     const careRef = (await careReceipt.getByTestId("enquiry-ref").innerText()).trim();
 
     // 2. A repair, from the same form
@@ -549,7 +555,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       phone: "+91 98300 52233",
       button: "Send my request",
     });
-    await expect(repairReceipt).toContainText("Joka Repairs Team");
+    await expect(repairReceipt).toContainText(coordinator ?? "Joka Repairs Team");
 
     // 3. Rental enquiry on /rental-management
     await page.goto("/rental-management", { waitUntil: "networkidle" });
@@ -560,7 +566,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       button: "Send my request",
     });
     await expect(rentalReceipt).toContainText("IBH-LD-");
-    await expect(rentalReceipt).toContainText("Joka Rentals Team");
+    await expect(rentalReceipt).toContainText(coordinator ?? "Joka Rentals Team");
 
     // 4. 15-minute call on /about
     await page.goto("/about", { waitUntil: "networkidle" });

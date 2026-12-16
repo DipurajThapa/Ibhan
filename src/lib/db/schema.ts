@@ -621,9 +621,25 @@ export function applySchema(db: SqliteDatabase): void {
 
   ensureColumn(db, "payments", "recipient_type", "TEXT NOT NULL DEFAULT 'ibhan'");
   ensureColumn(db, "agreements", "security_deposit", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "agreements", "application_id", "INTEGER");
+  ensureColumn(db, "agreements", "token_expires_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "payments", "token_expires_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "tenant_requests", "property_id", "INTEGER");
+  ensureColumn(db, "tenant_requests", "tenancy_id", "INTEGER");
+  ensureColumn(db, "owner_approvals", "expense_status", "TEXT NOT NULL DEFAULT 'quoted'");
+  ensureColumn(db, "owner_approvals", "paid_amount_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "owner_approvals", "completion_notes", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "crm_leads", "contact_id", "INTEGER");
   ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
+
+  // Scrub any legacy private bearer paths accidentally recorded prior to publicPath guard
+  db.exec(`
+    UPDATE funnel_events
+    SET page_path = '[redacted]', entity_slug = ''
+    WHERE page_path LIKE '/agreements/%' OR page_path LIKE '/payments/%'
+       OR entity_slug LIKE '/agreements/%' OR entity_slug LIKE '/payments/%';
+  `);
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_tenant_requests_user_id ON tenant_requests (user_id, created_at DESC);

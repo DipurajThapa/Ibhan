@@ -1,5 +1,7 @@
 "use client";
 
+import { isPublicAnalyticsPath } from "./publicPath";
+
 export type FunnelEventName =
   | "page_view"
   | "cta_click"
@@ -70,12 +72,12 @@ export function readUtmAttribution(): Record<string, string> {
   return merged;
 }
 
-/** Fires a lightweight, zero-PII first-party funnel event without blocking UI. */
+/** Fires a lightweight first-party funnel event without blocking UI. */
 export function trackFunnelEvent(
   eventName: FunnelEventName,
   entitySlug = ""
 ): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !isPublicAnalyticsPath(window.location.pathname)) return;
   const utm = readUtmAttribution();
   const payload = JSON.stringify({
     eventName,
@@ -85,7 +87,6 @@ export function trackFunnelEvent(
     utmMedium: utm.utm_medium || "",
     utmCampaign: utm.utm_campaign || utm.first_utm_campaign || "",
     utmContent: utm.utm_content || "",
-    clickId: utm.gclid || utm.fbclid || "",
   });
 
   try {

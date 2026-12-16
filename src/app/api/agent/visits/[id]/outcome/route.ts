@@ -1,3 +1,4 @@
+import { getDb } from "@/lib/db/client";
 import { readJson } from "@/lib/api/readJson";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { rentalWorkflowRepository } from "@/lib/repositories/rentalWorkflowRepository";
@@ -34,6 +35,12 @@ export async function POST(
       nextAction?: string;
       followUpDate?: string;
     };
+
+    if (user.role === "agent" && !getDb().prepare(
+      "SELECT 1 FROM appointments WHERE id = ? AND agent_id = ?"
+    ).get(appointmentId, user.id)) {
+      return NextResponse.json({ ok: false, error: "Select an assigned visit." }, { status: 403 });
+    }
 
     const result = rentalWorkflowRepository.recordVisitOutcome({
       appointmentId,

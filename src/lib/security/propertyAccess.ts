@@ -3,6 +3,10 @@ import { getDb } from "@/lib/db/client";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
+const membership = `((? = 'owner' AND stakeholder_role IN ('primary_owner','co_owner'))
+  OR (? = 'agent' AND stakeholder_role = 'assigned_agent')
+  OR (? = 'tenant' AND stakeholder_role = 'active_tenant'))`;
+
 /**
  * Checks whether an authenticated user is permitted to access a specific property.
  * - admin: full access
@@ -15,10 +19,10 @@ export function canAccessProperty(user: AuthUser, propertyId: number): boolean {
   const row = db
     .prepare(
       `SELECT 1 FROM property_stakeholders
-       WHERE property_id = ? AND user_id = ? AND active = 1
+       WHERE property_id = ? AND user_id = ? AND active = 1 AND ${membership}
        LIMIT 1`
     )
-    .get(propertyId, user.id);
+    .get(propertyId, user.id, user.role, user.role, user.role);
   return Boolean(row);
 }
 
@@ -46,8 +50,8 @@ export function listAccessiblePropertyIds(user: AuthUser): number[] | "all" {
   const rows = db
     .prepare(
       `SELECT DISTINCT property_id FROM property_stakeholders
-       WHERE user_id = ? AND active = 1`
+       WHERE user_id = ? AND active = 1 AND ${membership}`
     )
-    .all(user.id);
+    .all(user.id, user.role, user.role, user.role);
   return rows.map((r) => Number(r.property_id));
 }

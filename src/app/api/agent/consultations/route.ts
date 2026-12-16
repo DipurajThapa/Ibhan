@@ -1,3 +1,4 @@
+import { getDb } from "@/lib/db/client";
 import { readJson } from "@/lib/api/readJson";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { agentsRepository } from "@/lib/repositories/agentsRepository";
@@ -38,6 +39,18 @@ export async function POST(request: Request) {
         { ok: false, error: "Select a lead and record the consultation outcome." },
         { status: 400 }
       );
+    }
+
+    const db = getDb();
+    if (user.role === "agent" && !db.prepare(
+      "SELECT 1 FROM crm_leads WHERE id = ? AND assigned_agent_id = ?"
+    ).get(leadId, user.id)) {
+      return NextResponse.json({ ok: false, error: "Select an assigned lead." }, { status: 403 });
+    }
+    if (body.appointmentId && !db.prepare(
+      "SELECT 1 FROM appointments WHERE id = ? AND lead_id = ? AND (? = 'admin' OR agent_id = ?)"
+    ).get(Number(body.appointmentId), leadId, user.role, user.id)) {
+      return NextResponse.json({ ok: false, error: "Choose a matching assigned appointment." }, { status: 403 });
     }
 
     const consultation = agentsRepository.recordConsultation({

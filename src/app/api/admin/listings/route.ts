@@ -1,5 +1,5 @@
 import { readJson } from "@/lib/api/readJson";
-import { requireStaffApi, requireStaffMutationApi } from "@/lib/auth/session";
+import { requireAdminApi, requireAdminMutationApi } from "@/lib/auth/session";
 import {
   rentalListingsRepository,
   type RentalListingInput,
@@ -8,7 +8,7 @@ import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const auth = await requireStaffApi();
+  const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
   return NextResponse.json({
     ok: true,
@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireStaffMutationApi(request);
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {

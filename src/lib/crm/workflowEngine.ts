@@ -312,7 +312,7 @@ function mapTaskRow(row: Record<string, unknown>): CrmFollowUpTask {
  */
 export function captureAndAutomateLead(
   enquiry: LeadCreateInput,
-  source?: { referenceId: string; save: () => void }
+  source?: { referenceId?: string; save: () => void; link?: (referenceId: string) => void }
 ): LeadWorkflowResult {
   const input = {
     ...enquiry,
@@ -321,7 +321,9 @@ export function captureAndAutomateLead(
   };
   const { result, mirror } = inTransaction(() => {
     source?.save();
-    return saveLead(input, source?.referenceId ?? generateReferenceId("IBH-LD"));
+    const saved = saveLead(input, source?.referenceId ?? generateReferenceId("IBH-LD"));
+    source?.link?.(saved.result.referenceId);
+    return saved;
   });
   mirror();
   return result;

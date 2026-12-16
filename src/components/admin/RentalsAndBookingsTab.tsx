@@ -1,6 +1,15 @@
 "use client";
 
-import { fetchOrExplain } from "@/lib/api/postJson";
+import {
+  OperationsAndOnboardingPanel,
+  type PipelineHandoverRow,
+  type PipelineOfferRow,
+  type PipelineOnboardingTaskRow,
+  type PipelineOwnerLeadRow,
+  type PipelinePropertyRow,
+} from "@/components/admin/OperationsAndOnboardingPanel";
+import { fetchOrExplain, postJson } from "@/lib/api/postJson";
+import type { AutomationJobRecord } from "@/lib/automation/jobRunner";
 import type { FunnelAnalyticsSummary } from "@/lib/analytics/funnelAnalytics";
 import type { AppointmentRecord } from "@/lib/repositories/appointmentsRepository";
 import type { RentalListing } from "@/lib/repositories/rentalListingsRepository";
@@ -18,7 +27,9 @@ interface PipelineData {
     listing_id: number;
     lead_id: number | null;
     applicant_name: string;
+    applicant_email?: string;
     applicant_phone: string;
+    desired_move_in: string;
     status: string;
     verification_status: string;
     listing_title: string;
@@ -31,6 +42,12 @@ interface PipelineData {
     status: string;
     listing_title: string;
   }>;
+  offers?: PipelineOfferRow[];
+  handovers?: PipelineHandoverRow[];
+  ownerLeads?: PipelineOwnerLeadRow[];
+  properties?: PipelinePropertyRow[];
+  onboardingTasks?: PipelineOnboardingTaskRow[];
+  automationJobs?: AutomationJobRecord[];
 }
 
 const STAGE_LABELS: Array<{ key: string; label: string }> = [
@@ -40,11 +57,25 @@ const STAGE_LABELS: Array<{ key: string; label: string }> = [
   { key: "visit_scheduled", label: "04 Visit scheduled" },
   { key: "visit_completed", label: "05 Visit completed" },
   { key: "negotiation", label: "06 Negotiation" },
-  { key: "application_approval", label: "07 App & approval" },
-  { key: "property_reserved", label: "08 Reserved" },
-  { key: "agreement_payment_pending", label: "09 Agr & payment" },
+  { key: "application_approval", label: "07 Application & Approval" },
+  { key: "property_reserved", label: "08 Property Reserved" },
+  { key: "agreement_payment_pending", label: "09 Agreement & Payment" },
   { key: "closed_won", label: "10 Closed Won" },
 ];
+
+const PLAIN_STATUS: Record<string, string> = {
+  submitted: "Submitted",
+  screening: "Screening",
+  owner_approved: "Approved by owner",
+  rejected: "Declined by owner",
+  withdrawn: "Withdrawn",
+  onboarded: "Tenancy created",
+  hold_pending_approval: "Held for owner approval",
+  reserved: "Reserved",
+  published: "Published",
+  draft: "Draft",
+  rented: "Rented",
+};
 
 interface RentalsAndBookingsTabProps {
   analytics: FunnelAnalyticsSummary | null;
@@ -78,6 +109,8 @@ export function RentalsAndBookingsTab({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [applicantEmailDraft, setApplicantEmailDraft] = useState("");
+  const [newTenantPassword, setNewTenantPassword] = useState("");
 
   const [form, setForm] = useState({
     title: "",
@@ -108,7 +141,7 @@ export function RentalsAndBookingsTab({
     proposedRent: "",
     proposedDeposit: "",
     moveInDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-    lostReason: "Budget mismatch",
+    lostReason: "budget_mismatch",
     brokerageAmount: "",
   }));
 
@@ -242,21 +275,14 @@ export function RentalsAndBookingsTab({
   async function runLifecycleAction(
     endpoint: string,
     payload: Record<string, unknown>,
-    successMsg: string
+    successMsg: string,
+    method: "POST" | "PATCH" = "POST"
   ) {
     setError(null);
     setNotice(null);
     setSaving(true);
     try {
-      const res = await fetchOrExplain(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || "Action could not be completed.");
-      }
+      await postJson(endpoint, payload, "Action could not be completed.", method);
       setNotice(successMsg);
       await loadData();
     } catch (err) {
@@ -270,11 +296,7 @@ export function RentalsAndBookingsTab({
     setError(null);
     setNotice(null);
     try {
-      await fetchOrExplain(`/api/admin/listings/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+      await postJson(`/api/admin/listings/${id}`, patch, "Could not save this change.", "PATCH");
       setNotice("Listing updated.");
       await loadData();
     } catch (err) {
@@ -283,10 +305,11 @@ export function RentalsAndBookingsTab({
   }
 
   async function deleteListing(id: number) {
+    if (!window.confirm("Permanently delete this listing?")) return;
     setError(null);
     setNotice(null);
     try {
-      await fetchOrExplain(`/api/admin/listings/${id}`, { method: "DELETE" });
+      await postJson(`/api/admin/listings/${id}`, undefined, "Could not save this change.", "DELETE");
       setNotice("Listing deleted.");
       await loadData();
     } catch (err) {
@@ -301,11 +324,7 @@ export function RentalsAndBookingsTab({
     setError(null);
     setNotice(null);
     try {
-      await fetchOrExplain(`/api/admin/crm/appointments/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+      await postJson(`/api/admin/crm/appointments/${id}`, patch, "Could not save this change.", "PATCH");
       setNotice("Appointment updated.");
       await loadData();
     } catch (err) {
@@ -395,7 +414,8 @@ export function RentalsAndBookingsTab({
                         {app.reference_id} · {app.applicant_name} ({app.applicant_phone})
                       </p>
                       <p className="text-[#5C635A]">
-                        {app.listing_title} ({app.society}) · App: {app.status} · KYC:{" "}
+                        {app.listing_title} ({app.society}) ·{" "}
+                        {PLAIN_STATUS[app.status] || app.status} · Verification:{" "}
                         {app.verification_status}
                       </p>
                     </div>
@@ -403,17 +423,13 @@ export function RentalsAndBookingsTab({
                       {app.verification_status !== "verified" && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await fetchOrExplain(`/api/admin/rental-applications/${app.id}`, {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                action: "verify",
-                                verificationStatus: "verified",
-                              }),
-                            });
-                            await loadData();
-                          }}
+                          disabled={saving}
+                          onClick={() => void runLifecycleAction(
+                            `/api/admin/rental-applications/${app.id}`,
+                            { action: "verify", verificationStatus: "verified" },
+                            "Verification recorded.",
+                            "PATCH"
+                          )}
                           className="rounded-full border border-[#DDD9D0] bg-[#FFFFFF] px-2.5 py-1 font-semibold text-[#262924]"
                         >
                           Verify ID
@@ -422,17 +438,35 @@ export function RentalsAndBookingsTab({
                       {app.status === "submitted" && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await fetchOrExplain(`/api/admin/rental-applications/${app.id}`, {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ action: "approve" }),
-                            });
-                            await loadData();
-                          }}
+                          disabled={saving}
+                          onClick={() => void runLifecycleAction(
+                            `/api/admin/rental-applications/${app.id}`,
+                            { action: "approve" },
+                            "Owner approval recorded.",
+                            "PATCH"
+                          )}
                           className="rounded-full bg-[#262924] px-2.5 py-1 font-semibold text-[#FFFFFF]"
                         >
                           Owner Approve
+                        </button>
+                      )}
+                      {(app.status === "submitted" ||
+                        app.status === "screening" ||
+                        app.status === "owner_approved") && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() =>
+                            void runLifecycleAction(
+                              `/api/admin/rental-applications/${app.id}`,
+                              { action: "withdraw", notes: "Withdrawn by prospect or staff" },
+                              "Application withdrawn and any open hold released.",
+                              "PATCH"
+                            )
+                          }
+                          className="rounded-full border border-[#B5453A]/40 px-2.5 py-1 font-semibold text-[#92352C]"
+                        >
+                          Withdraw
                         </button>
                       )}
                     </div>
@@ -664,7 +698,8 @@ export function RentalsAndBookingsTab({
                   <p className="text-xs text-[#5C635A]">
                     {item.society} · {item.configuration} ·{" "}
                     {item.verified ? "Evidence verified" : "Unverified"} ·{" "}
-                    {item.photos?.length || 0} photo(s) · Status: {item.status}
+                    {item.photos?.length || 0} photo(s) · Status:{" "}
+                    {PLAIN_STATUS[item.status] || item.status}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -750,14 +785,21 @@ export function RentalsAndBookingsTab({
           <div>
             <label className="field-label">Applicant / Deal</label>
             <select
+              aria-label="Applicant or deal"
               value={lifecycleAction.applicationId}
               onChange={(e) => {
                 const appId = e.target.value;
                 const found = pipeline?.applications.find((a) => String(a.id) === appId);
+                setApplicantEmailDraft(found?.applicant_email || "");
+                setNewTenantPassword("");
                 setLifecycleAction({
                   ...lifecycleAction,
                   applicationId: appId,
-                  listingId: found ? String(found.listing_id) : lifecycleAction.listingId,
+                  proposedRent: "",
+                  proposedDeposit: "",
+                  moveInDate: found?.desired_move_in || "",
+                  lostReason: "budget_mismatch",
+                  listingId: found ? String(found.listing_id) : "",
                   leadId: found?.lead_id ? String(found.lead_id) : "",
                 });
               }}
@@ -777,6 +819,7 @@ export function RentalsAndBookingsTab({
               <input
                 type="number"
                 placeholder="Rent ₹"
+                aria-label="Agreed rent in rupees"
                 value={lifecycleAction.proposedRent}
                 onChange={(e) =>
                   setLifecycleAction({ ...lifecycleAction, proposedRent: e.target.value })
@@ -786,6 +829,7 @@ export function RentalsAndBookingsTab({
               <input
                 type="number"
                 placeholder="Deposit ₹"
+                aria-label="Deposit in rupees"
                 value={lifecycleAction.proposedDeposit}
                 onChange={(e) =>
                   setLifecycleAction({ ...lifecycleAction, proposedDeposit: e.target.value })
@@ -798,6 +842,7 @@ export function RentalsAndBookingsTab({
             <label className="field-label">Commencement / Move-in date</label>
             <input
               type="date"
+              aria-label="Move-in date"
               value={lifecycleAction.moveInDate}
               onChange={(e) =>
                 setLifecycleAction({ ...lifecycleAction, moveInDate: e.target.value })
@@ -805,6 +850,18 @@ export function RentalsAndBookingsTab({
               className="field"
             />
           </div>
+          {lifecycleAction.applicationId && (
+            <div className="sm:col-span-3">
+              <label className="field-label">Applicant email (required for agreement link)</label>
+              <input
+                type="email"
+                value={applicantEmailDraft}
+                onChange={(e) => setApplicantEmailDraft(e.target.value)}
+                placeholder="applicant@example.com"
+                className="field max-w-md"
+              />
+            </div>
+          )}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -819,7 +876,7 @@ export function RentalsAndBookingsTab({
                   leadId: Number(lifecycleAction.leadId),
                   proposedRent: Number(lifecycleAction.proposedRent || 0),
                   proposedDeposit: Number(lifecycleAction.proposedDeposit || 0),
-                  moveInDate: lifecycleAction.moveInDate || undefined,
+                  proposedMoveIn: lifecycleAction.moveInDate || undefined,
                 },
                 "Rental offer recorded for owner decision."
               )
@@ -863,14 +920,16 @@ export function RentalsAndBookingsTab({
                 "/api/admin/agreements",
                 {
                   leadId: Number(lifecycleAction.leadId),
+                  applicationId: app.id,
                   templateType: "leave_and_license",
                   customerName: app.applicant_name,
+                  customerEmail: applicantEmailDraft.trim() || app.applicant_email,
                   customerPhone: app.applicant_phone,
                   propertySummary: `${app.listing_title}, ${app.society}`,
                   monthlyFee: Number(lifecycleAction.proposedRent || 0),
                   securityDeposit: Number(lifecycleAction.proposedDeposit || 0),
                 },
-                "Leave & License agreement issued for digital signing."
+                "Agreement created. Signing email queued for delivery."
               );
             }}
             className="rounded-[8px] border border-[#DDD9D0] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#262924] hover:bg-[#F5F3EE] disabled:opacity-50"
@@ -886,17 +945,35 @@ export function RentalsAndBookingsTab({
               !lifecycleAction.leadId ||
               !lifecycleAction.moveInDate
             }
-            onClick={() =>
-              void runLifecycleAction(
-                "/api/admin/rentals/close",
-                {
-                  applicationId: Number(lifecycleAction.applicationId),
-                  leadId: Number(lifecycleAction.leadId),
-                  startDate: lifecycleAction.moveInDate,
-                },
-                "Rental deal closed, tenancy created, and handover checklist started."
-              )
-            }
+            onClick={async () => {
+              setSaving(true);
+              setError(null);
+              setNotice(null);
+              try {
+                const body = await postJson<{
+                  ok: true;
+                  tenancyId: number;
+                  initialPassword?: string;
+                }>(
+                  "/api/admin/rentals/close",
+                  {
+                    applicationId: Number(lifecycleAction.applicationId),
+                    leadId: Number(lifecycleAction.leadId),
+                    startDate: lifecycleAction.moveInDate,
+                  },
+                  "Could not close rental deal."
+                );
+                if (body.initialPassword) setNewTenantPassword(body.initialPassword);
+                setNotice(
+                  `Rental deal closed (Tenancy #${body.tenancyId}) and handover checklist started.`
+                );
+                await loadData();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not close rental deal.");
+              } finally {
+                setSaving(false);
+              }
+            }}
             className="rounded-[8px] bg-[#262924] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#3A3E37] disabled:opacity-50"
           >
             Close rental deal
@@ -904,17 +981,18 @@ export function RentalsAndBookingsTab({
 
           <div className="flex items-center gap-2">
             <select
+              aria-label="Reason for closing as lost"
               value={lifecycleAction.lostReason}
               onChange={(e) =>
                 setLifecycleAction({ ...lifecycleAction, lostReason: e.target.value })
               }
               className="min-h-[34px] rounded-[8px] border border-[#DDD9D0] bg-[#FFFFFF] px-2.5 text-xs"
             >
-              <option value="Budget mismatch">Budget mismatch</option>
-              <option value="Location mismatch">Location mismatch</option>
-              <option value="Property no longer available">Property no longer available</option>
-              <option value="Customer rented elsewhere">Customer rented elsewhere</option>
-              <option value="Owner rejected application">Owner rejected application</option>
+              <option value="budget_mismatch">Budget mismatch</option>
+              <option value="location_mismatch">Location mismatch</option>
+              <option value="property_unavailable">Property no longer available</option>
+              <option value="rented_elsewhere">Customer rented elsewhere</option>
+              <option value="owner_rejected">Owner rejected application</option>
             </select>
             <button
               type="button"
@@ -935,6 +1013,13 @@ export function RentalsAndBookingsTab({
           </div>
         </div>
 
+        {newTenantPassword && (
+          <p className="mt-4 rounded-[8px] border border-[#3D7A5A]/40 bg-[#ECF2EE] p-3 text-xs text-[#1E211D]">
+            One-time Resident Portal password for new tenant (share securely now):{" "}
+            <strong className="type-figure">{newTenantPassword}</strong>
+          </p>
+        )}
+
         {payments.filter((p) => p.status !== "verified").length > 0 && (
           <div className="mt-5 border-t border-[#DDD9D0] pt-4">
             <h3 className="text-sm font-semibold text-[#262924]">
@@ -943,7 +1028,6 @@ export function RentalsAndBookingsTab({
             <ul className="mt-2 divide-y divide-[#EAE6DD] text-xs">
               {payments
                 .filter((p) => p.status !== "verified")
-                .slice(0, 8)
                 .map((pay) => (
                   <li
                     key={pay.id}
@@ -959,37 +1043,83 @@ export function RentalsAndBookingsTab({
                         {pay.customerUtr || "awaiting"} · {pay.status.replace(/_/g, " ")})
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={async () => {
-                        setSaving(true);
-                        setError(null);
-                        try {
-                          const res = await fetchOrExplain(`/api/admin/payments/${pay.id}`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ action: "verify" }),
-                          });
-                          if (!res.ok) throw new Error("Verification failed.");
-                          setNotice(`Payment ${pay.referenceId} verified on bank statement.`);
-                          await loadData();
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Could not verify.");
-                        } finally {
-                          setSaving(false);
-                        }
-                      }}
-                      className="rounded-full bg-[#2F6248] px-3 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#244D38]"
-                    >
-                      Verify on bank statement
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={saving || pay.status !== "reference_submitted"}
+                        onClick={async () => {
+                          setSaving(true);
+                          setError(null);
+                          try {
+                            const res = await fetchOrExplain(`/api/admin/payments/${pay.id}`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "verify" }),
+                            });
+                            if (!res.ok) throw new Error("Verification failed.");
+                            setNotice(`Payment ${pay.referenceId} verified on bank statement.`);
+                            await loadData();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not verify.");
+                          } finally {
+                            setSaving(false);
+                          }
+                        }}
+                        className="rounded-full bg-[#2F6248] px-3 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#244D38] disabled:opacity-40"
+                      >
+                        Verify on bank statement
+                      </button>
+                      {pay.status === "reference_submitted" && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={async () => {
+                            setSaving(true);
+                            setError(null);
+                            try {
+                              const res = await fetchOrExplain(`/api/admin/payments/${pay.id}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "reject",
+                                  notes: "UTR did not match bank statement",
+                                }),
+                              });
+                              if (!res.ok) throw new Error("Rejection failed.");
+                              setNotice(`Payment ${pay.referenceId} rejected; customer can re-submit UTR.`);
+                              await loadData();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : "Could not reject.");
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                          className="rounded-full border border-[#B5453A]/40 px-3 py-1 text-xs font-semibold text-[#92352C] hover:bg-[#F8ECEB]"
+                        >
+                          Reject UTR
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
             </ul>
           </div>
         )}
       </section>
+
+      {pipeline && (
+        <OperationsAndOnboardingPanel
+          offers={pipeline.offers || []}
+          handovers={pipeline.handovers || []}
+          ownerLeads={pipeline.ownerLeads || []}
+          properties={pipeline.properties || []}
+          onboardingTasks={pipeline.onboardingTasks || []}
+          automationJobs={pipeline.automationJobs || []}
+          onRefresh={loadData}
+          onNotice={setNotice}
+          onError={setError}
+        />
+      )}
 
       {/* 3. Zero-PII Funnel Analytics & Security Audit Log */}
       <div className="grid gap-6 lg:grid-cols-2">

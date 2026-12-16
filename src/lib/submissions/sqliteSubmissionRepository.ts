@@ -109,14 +109,16 @@ export class SqliteSubmissionRepository {
 
     db.prepare(`
       INSERT INTO tenant_requests (
-        reference_id, user_id, tenant_name, phone, property_reference,
+        reference_id, user_id, property_id, tenancy_id, tenant_name, phone, property_reference,
         issue_category, urgency, preferred_window, description,
         attachment_name, attachment_mime, attachment_size, attachment_path,
         status, sheets_synced, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?)
     `).run(
       referenceId,
       payload.userId ?? null,
+      payload.propertyId ?? null,
+      payload.tenancyId ?? null,
       payload.tenantName,
       payload.phone,
       payload.propertyReference,

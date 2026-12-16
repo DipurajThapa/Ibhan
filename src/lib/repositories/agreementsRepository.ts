@@ -17,6 +17,7 @@ export interface AgreementRecord {
   referenceId: string;
   leadId: number | null;
   propertyId: number | null;
+  applicationId: number | null;
   templateType: AgreementTemplateType;
   templateVersion: string;
   customerName: string;
@@ -28,6 +29,7 @@ export interface AgreementRecord {
   renderedBody: string;
   documentHash: string;
   signToken: string;
+  tokenExpiresAt: string;
   status: "issued" | "signed" | "voided";
   signedByName: string;
   signedIp: string;
@@ -96,6 +98,7 @@ function mapRow(row: Record<string, unknown>): AgreementRecord {
     referenceId: String(row.reference_id),
     leadId: row.lead_id ? Number(row.lead_id) : null,
     propertyId: row.property_id ? Number(row.property_id) : null,
+    applicationId: row.application_id ? Number(row.application_id) : null,
     templateType: String(row.template_type) as AgreementTemplateType,
     templateVersion: String(row.template_version || "v1.0"),
     customerName: String(row.customer_name),
@@ -107,6 +110,7 @@ function mapRow(row: Record<string, unknown>): AgreementRecord {
     renderedBody: String(row.rendered_body),
     documentHash: String(row.document_hash),
     signToken: String(row.sign_token),
+    tokenExpiresAt: String(row.token_expires_at || ""),
     status: String(row.status) as AgreementRecord["status"],
     signedByName: String(row.signed_by_name || ""),
     signedIp: String(row.signed_ip || ""),
@@ -120,6 +124,7 @@ export const agreementsRepository = {
   issueAgreement(input: {
     leadId?: number | null;
     propertyId?: number | null;
+    applicationId?: number | null;
     templateType: AgreementTemplateType;
     customerName: string;
     customerEmail?: string;
@@ -131,49 +136,60 @@ export const agreementsRepository = {
   }): AgreementRecord {
     const db = getDb();
     const nowIso = new Date().toISOString();
+    const tokenExpiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
     const referenceId = generateReferenceId("IBH-AGR");
     const signToken = randomBytes(24).toString("hex");
 
-    // Resolve single source of truth for Leave & License commercial terms:
-    // 1) Accepted rental offer for this lead, 2) explicit input, 3) listing terms
+    let resolvedApplicationId = input.applicationId ?? null;
     let resolvedMonthly = Math.max(0, Math.round(Number(input.monthlyFee || 0)));
     let resolvedDeposit = Math.max(0, Math.round(Number(input.securityDeposit || 0)));
 
     if (input.templateType === "leave_and_license" && input.leadId) {
-      const acceptedOffer = db
-        .prepare(
-          `SELECT proposed_rent, proposed_deposit
-           FROM rental_offers
-           WHERE lead_id = ? AND status = 'accepted'
-           ORDER BY id DESC LIMIT 1`
-        )
-        .get(input.leadId) as
-        | { proposed_rent?: number; proposed_deposit?: number }
+      const listing = db.prepare(`
+        SELECT a.id AS application_id, l.id, l.monthly_rent, l.security_deposit
+        FROM rental_applications a
+        JOIN rental_listings l ON l.id = a.listing_id
+        WHERE a.lead_id = ?
+        ORDER BY a.status = 'owner_approved' DESC, a.id DESC LIMIT 1
+      `).get(input.leadId) as
+        | { application_id?: number; id?: number; monthly_rent?: number; security_deposit?: number }
         | undefined;
-      if (acceptedOffer) {
-        if (resolvedMonthly === 0 && Number(acceptedOffer.proposed_rent || 0) > 0) {
-          resolvedMonthly = Number(acceptedOffer.proposed_rent);
-        }
-        if (resolvedDeposit === 0 && Number(acceptedOffer.proposed_deposit || 0) > 0) {
-          resolvedDeposit = Number(acceptedOffer.proposed_deposit);
-        }
+      if (!resolvedApplicationId && listing?.application_id) {
+        resolvedApplicationId = Number(listing.application_id);
       }
-      if (resolvedDeposit === 0) {
-        const listingRow = db
-          .prepare(
-            `SELECT rl.security_deposit
-             FROM rental_applications ra
-             JOIN rental_listings rl ON rl.id = ra.listing_id
-             WHERE ra.lead_id = ?
-             ORDER BY ra.id DESC LIMIT 1`
-          )
-          .get(input.leadId) as { security_deposit?: number } | undefined;
-        if (listingRow && Number(listingRow.security_deposit || 0) > 0) {
-          resolvedDeposit = Number(listingRow.security_deposit);
-        }
-      }
+      const offer = db.prepare(`
+        SELECT proposed_rent, proposed_deposit FROM rental_offers
+        WHERE lead_id = ? AND listing_id = ? AND status = 'accepted' ORDER BY id DESC LIMIT 1
+      `).get(input.leadId, listing?.id ?? null);
+      resolvedMonthly = Number(offer?.proposed_rent) || resolvedMonthly || Number(listing?.monthly_rent || 0);
+      resolvedDeposit = Number(offer?.proposed_deposit) || resolvedDeposit || Number(listing?.security_deposit || 0);
       if (resolvedDeposit === 0) {
         resolvedDeposit = resolvedMonthly;
+      }
+    }
+
+    // Supersede any prior unsigned contracts of the same template type for this lead
+    if (input.leadId) {
+      const priorIssued = db
+        .prepare(
+          `SELECT id, reference_id FROM agreements
+           WHERE lead_id = ? AND template_type = ? AND status = 'issued'`
+        )
+        .all(input.leadId, input.templateType) as Array<{ id: number; reference_id: string }>;
+      if (priorIssued.length > 0) {
+        db.prepare(
+          `UPDATE agreements
+           SET status = 'voided', updated_at = ?
+           WHERE lead_id = ? AND template_type = ? AND status = 'issued'`
+        ).run(nowIso, input.leadId, input.templateType);
+        const cancelJobStmt = db.prepare(
+          `UPDATE automation_jobs
+           SET status = 'cancelled', updated_at = ?
+           WHERE entity_id = ? AND status IN ('pending', 'retrying')`
+        );
+        for (const p of priorIssued) {
+          cancelJobStmt.run(nowIso, p.reference_id);
+        }
       }
     }
 
@@ -190,16 +206,17 @@ export const agreementsRepository = {
     const info = db
       .prepare(
         `INSERT INTO agreements (
-           reference_id, lead_id, property_id, template_type, template_version,
+           reference_id, lead_id, property_id, application_id, template_type, template_version,
            customer_name, customer_email, customer_phone, property_summary,
-           monthly_fee, security_deposit, rendered_body, document_hash, sign_token, status,
+           monthly_fee, security_deposit, rendered_body, document_hash, sign_token, token_expires_at, status,
            signed_by_name, signed_ip, signed_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, 'v1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, 'v1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?)`
       )
       .run(
         referenceId,
         input.leadId ?? null,
         input.propertyId ?? null,
+        resolvedApplicationId,
         input.templateType,
         input.customerName.trim().slice(0, 120),
         (input.customerEmail || "").trim().toLowerCase().slice(0, 160),
@@ -210,6 +227,7 @@ export const agreementsRepository = {
         renderedBody,
         documentHash,
         signToken,
+        tokenExpiresAt,
         nowIso,
         nowIso
       );
@@ -314,13 +332,21 @@ export const agreementsRepository = {
       };
     }
 
+    const nowIso = new Date().toISOString();
+    if (existing.tokenExpiresAt && existing.tokenExpiresAt < nowIso) {
+      return {
+        ok: false,
+        error:
+          "This signing link has expired. Please ask your Ibhan coordinator to issue a fresh signing link.",
+      };
+    }
+
     const cleanSigner = signerName.trim();
     if (cleanSigner.length < 2) {
       return { ok: false, error: "Please type your full name to sign the agreement." };
     }
 
     const db = getDb();
-    const nowIso = new Date().toISOString();
     db.prepare(
       `UPDATE agreements
        SET status = 'signed', signed_by_name = ?, signed_ip = ?, signed_at = ?, updated_at = ?

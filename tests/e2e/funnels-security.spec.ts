@@ -6,7 +6,7 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     request,
   }) => {
     const adminPassword = process.env.ADMIN_PASSWORD;
-    expect(adminPassword, "ADMIN_PASSWORD must be set in .env.local").toBeTruthy();
+    expect(adminPassword, "Test administrator must be configured").toBeTruthy();
 
     // 1. Public /rentals loads cleanly
     const res = await page.goto("/rentals", { waitUntil: "networkidle" });
@@ -91,7 +91,7 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     expect(delRes.status()).toBe(200);
   });
 
-  test("Appointment booking prevents double-booking conflicts and records zero-PII analytics", async ({
+  test("Appointment booking prevents double-booking conflicts and restricts analytics to public routes", async ({
     request,
   }) => {
     // Pick a Monday–Saturday date 14 days out to avoid Sunday
@@ -150,6 +150,10 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
       data: { token: firstBody.appointment.manageToken, action: "cancel" },
     });
     expect(cancelRes.status()).toBe(200);
+    expect((await cancelRes.json()).appointment).not.toHaveProperty("notes");
+    expect((await request.patch("/api/appointments/manage", {
+      data: { token: firstBody.appointment.manageToken, action: "reschedule", scheduledDate: dateStr, timeSlot: freeSlot },
+    })).status()).toBe(400);
 
     // Admin can trigger idempotent job runner and record a structured consultation
     const adminPassword = process.env.ADMIN_PASSWORD;
@@ -179,6 +183,11 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
       data: { eventName: "booking_completed", pagePath: "/about", utmSource: "google" },
     });
     expect(okEvent.status()).toBe(202);
+    for (const pagePath of ["/payments/synthetic", "/agreements/sign/synthetic", "/owner", "/about?token=test"]) {
+      expect((await request.post("/api/analytics/event", {
+        data: { pagePath, eventName: "page_view" },
+      })).status()).toBe(400);
+    }
 
     const badEvent = await request.post("/api/analytics/event", {
       data: { eventName: "arbitrary_unlisted_event", pagePath: "/about" },
@@ -286,6 +295,7 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     expect(convRes.status()).toBe(201);
     const convJson = (await convRes.json()) as {
       propertyId: number;
+      initialPassword: string;
       tasks: Array<{ id: number }>;
     };
     expect(convJson.tasks.length).toBeGreaterThanOrEqual(4);
@@ -298,6 +308,18 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
       if (doneJson.propertyActivated) activated = true;
     }
     expect(activated).toBe(true);
+    expect((await page.request.post("/api/auth/login", {
+      data: { email: ownerEmail, password: convJson.initialPassword },
+    })).status()).toBe(200);
+    const dashboard = await page.request.get("/api/owner/dashboard");
+    expect(dashboard.status()).toBe(200);
+    expect((await dashboard.json()).properties).toMatchObject([{ id: convJson.propertyId, unit_number: "7C" }]);
+    expect((await page.request.post("/api/owner/listings", {
+      data: { propertyId: convJson.propertyId + 1000, title: "Unrelated", monthlyRent: 10000 },
+    })).status()).toBe(403);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/owner");
+    await expect(page.getByText(/7C/).first()).toBeVisible();
   });
 
   test("Modules 4 & 5: Rental application, hold state, tenant onboarding, inspection, owner quote approval & monthly statement", async ({
@@ -348,11 +370,21 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
       application: { id: number };
     };
 
+    const competing = await request.post("/api/rentals/apply", {
+      data: { listingSlug: listing.slug, applicantPhone: "+91 98301 55489", applicantName: "Synthetic Applicant" },
+    });
+    expect(competing.status()).toBe(201);
+    const otherId = (await competing.json()).application.id;
     // 3. Approve application -> listing moves to hold_pending_approval -> second applicant blocked (409)
     const approveRes = await request.patch(`/api/admin/rental-applications/${application.id}`, {
       data: { action: "approve" },
     });
     expect(approveRes.status()).toBe(200);
+    expect((await request.patch(`/api/admin/rental-applications/${otherId}`, { data: { action: "approve" } })).status()).toBe(409);
+    expect((await request.patch(`/api/admin/listings/${listing.id}`, { data: { status: "published" } })).status()).toBe(409);
+    expect((await request.patch(`/api/admin/rental-applications/${application.id}`, {
+      data: { action: "onboard", startDate: "2027-02-30", overrideReason: "Invalid date test" },
+    })).status()).toBe(400);
 
     const conflictingApp = await request.post("/api/rentals/apply", {
       data: {
@@ -413,6 +445,7 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
       data: { decision: "approved", notes: "Approved for immediate fix" },
     });
     expect(decideRes.status()).toBe(200);
+    expect((await request.patch(`/api/owner/approvals/${approval.id}`, { data: { decision: "rejected" } })).status()).toBe(409);
 
     const stmtRes = await request.post("/api/admin/operations/statements", {
       data: {
@@ -430,8 +463,8 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     expect(statement.approvedRepairsInr).toBe(1850);
     expect(statement.inspectionsCount).toBeGreaterThanOrEqual(1);
 
-    // Clean up temporary E2E rental listing
-    expect((await request.delete(`/api/admin/listings/${listing.id}`)).status()).toBe(200);
+    // Preserve history on linked listings. This suite runs on a disposable database.
+    expect((await request.delete(`/api/admin/listings/${listing.id}`)).status()).toBe(409);
   });
 
   test("Complete 10-Stage Rental Lifecycle: visit outcome, offers, reservation conflict, closure gate, revenue split, handover & lost lead", async ({
@@ -609,13 +642,16 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
         leadId: winnerLead.id,
         templateType: "leave_and_license",
         customerName: "Rohan Sen",
-        customerEmail: winnerEmail,
+        applicationId: application.id,
         customerPhone: "+91 98302 11223",
         propertySummary: "Full Lifecycle 2 BHK Flat, Godrej Se7en, Joka",
         monthlyFee: 43000,
       },
     });
-    const { agreement } = (await agrRes.json()) as { agreement: { signToken: string } };
+    expect(agrRes.status()).toBe(201);
+    const { agreement } = await agrRes.json();
+    expect(agreement.customerEmail).toBe(winnerEmail);
+    expect(agreement.monthlyFee).toBe(21500);
     expect(
       (
         await request.post("/api/agreements/sign", {
@@ -630,7 +666,7 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
         leadId: winnerLead.id,
         purpose: "brokerage_fee",
         amountInr: 21500,
-        customerEmail: winnerEmail,
+        applicationId: application.id,
         customerName: "Rohan Sen",
       },
     });
@@ -638,14 +674,36 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
 
     // Verify both payments on bank statement
     const allPays = (await (await request.get("/api/admin/payments")).json()) as {
-      payments: Array<{ id: number; leadId: number }>;
+      payments: Array<{ id: number; leadId: number; paymentToken: string; recipientType: string }>;
     };
     for (const p of allPays.payments.filter((x) => x.leadId === winnerLead.id)) {
+      expect((await request.patch(`/api/admin/payments/${p.id}`, { data: { action: "verify" } })).status()).toBe(409);
+      const checkout = await request.get("/api/payments/submit", { params: { token: p.paymentToken } });
+      const before = (await checkout.json()).payment;
+      if (p.recipientType === "owner") {
+        expect(before.upiUri).toBe("");
+        expect(before.upiVpa).toBe("");
+      } else {
+        expect(before.upiVpa).toBe("synthetic@invalid");
+      }
+      const submitted = await request.post("/api/payments/submit", {
+        data: { token: p.paymentToken, utr: String(900000000000 + p.id) },
+      });
+      expect(submitted.status()).toBe(200);
+      const view = (await submitted.json()).payment;
+      expect(view).not.toHaveProperty("notes");
+      expect(view).not.toHaveProperty("paymentToken");
+      expect(view.upiUri).toBe("");
       expect(
         (await request.patch(`/api/admin/payments/${p.id}`, { data: { action: "verify" } })).status()
       ).toBe(200);
     }
 
+    const mismatch = await request.post("/api/admin/rentals/close", {
+      data: { applicationId: application.id, leadId: lostLead.id, startDate: "2027-02-01" },
+    });
+    expect(mismatch.status()).toBe(400);
+    expect((await mismatch.json()).error).toContain("different lead");
     // Stage 09: Deal Closure succeeds with exact revenue split
     const closeRes = await request.post("/api/admin/rentals/close", {
       data: { applicationId: application.id, leadId: winnerLead.id, startDate: "2027-02-01" },
@@ -689,7 +747,227 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     expect(pipeJson.ok).toBe(true);
     expect(pipeJson.stageCounts.closed_won).toBeGreaterThanOrEqual(1);
 
-    // Clean up temporary synthetic listing
-    expect((await request.delete(`/api/admin/listings/${listing.id}`)).status()).toBe(200);
+    // Preserve history on linked listings. This suite runs on a disposable database.
+    expect((await request.delete(`/api/admin/listings/${listing.id}`)).status()).toBe(409);
+
+    // Verify /api/health readiness telemetry & X-Request-Id header
+    const healthRes = await request.get("/api/health");
+    expect(healthRes.status()).toBe(200);
+    expect(healthRes.headers()["x-request-id"]).toBeTruthy();
+    const healthJson = (await healthRes.json()) as {
+      ok: boolean;
+      queue?: { pendingJobsCount: number };
+    };
+    expect(healthJson.ok).toBe(true);
+    expect(typeof healthJson.queue?.pendingJobsCount).toBe("number");
+  });
+
+  test("Withdrawal releases hold, agreement reissue supersedes old link, and ended tenancy revokes portal tickets", async ({
+    request,
+    browser,
+  }) => {
+    expect(
+      (
+        await request.post("/api/auth/login", {
+          data: { email: "admin@ibhan.in", password: process.env.ADMIN_PASSWORD },
+        })
+      ).status()
+    ).toBe(200);
+
+    const listRes = await request.post("/api/admin/listings", {
+      data: {
+        title: "Withdrawal & Exit Guard 2 BHK",
+        society: "PS The 102",
+        locality: "PS The 102, Joka",
+        configuration: "2 BHK",
+        monthlyRent: 24000,
+        securityDeposit: 48000,
+        description: "Synthetic withdrawal & exit test flat.",
+        verified: true,
+        status: "published",
+      },
+    });
+    expect(listRes.status()).toBe(201);
+    const { listing } = (await listRes.json()) as { listing: { id: number; slug: string } };
+
+    // 1. Applicant A applies, gets owner approval, then withdraws -> hold releases back to published
+    const withdrawEmail = `withdraw.${Date.now()}@example.com`;
+    const appARes = await request.post("/api/rentals/apply", {
+      data: {
+        listingSlug: listing.slug,
+        applicantName: "Ananya Roy",
+        applicantEmail: withdrawEmail,
+        applicantPhone: "+91 98305 11122",
+      },
+    });
+    expect(appARes.status()).toBe(201);
+    const { application: appA } = (await appARes.json()) as {
+      application: { id: number; leadId: number };
+    };
+    expect(
+      (await request.patch(`/api/admin/rental-applications/${appA.id}`, { data: { action: "approve" } })).status()
+    ).toBe(200);
+    expect(
+      (
+        await request.patch(`/api/admin/rental-applications/${appA.id}`, {
+          data: { action: "withdraw", notes: "Moved to another city" },
+        })
+      ).status()
+    ).toBe(200);
+
+    // Listing should accept Applicant B again
+    const tenantEmail = `exit.${Date.now()}@example.com`;
+    const appBRes = await request.post("/api/rentals/apply", {
+      data: {
+        listingSlug: listing.slug,
+        applicantName: "Sourav Basu",
+        applicantEmail: tenantEmail,
+        applicantPhone: "+91 98305 33344",
+      },
+    });
+    expect(appBRes.status()).toBe(201);
+    const { application: appB } = (await appBRes.json()) as {
+      application: { id: number; leadId: number };
+    };
+
+    expect(
+      (
+        await request.patch(`/api/admin/rental-applications/${appB.id}`, {
+          data: { action: "verify", verificationStatus: "verified" },
+        })
+      ).status()
+    ).toBe(200);
+    expect(
+      (await request.patch(`/api/admin/rental-applications/${appB.id}`, { data: { action: "approve" } })).status()
+    ).toBe(200);
+
+    // 2. Agreement reissue supersedes first link (signing first link returns error)
+    const agr1 = (
+      await (
+        await request.post("/api/admin/agreements", {
+          data: {
+            leadId: appB.leadId,
+            applicationId: appB.id,
+            templateType: "leave_and_license",
+            customerName: "Sourav Basu",
+            customerEmail: tenantEmail,
+            customerPhone: "+91 98305 33344",
+            propertySummary: "Withdrawal & Exit Guard 2 BHK, PS The 102",
+            monthlyFee: 24000,
+            securityDeposit: 48000,
+          },
+        })
+      ).json()
+    ).agreement as { signToken: string };
+    const agr2 = (
+      await (
+        await request.post("/api/admin/agreements", {
+          data: {
+            leadId: appB.leadId,
+            applicationId: appB.id,
+            templateType: "leave_and_license",
+            customerName: "Sourav Basu",
+            customerEmail: tenantEmail,
+            customerPhone: "+91 98305 33344",
+            propertySummary: "Withdrawal & Exit Guard 2 BHK, PS The 102",
+            monthlyFee: 24000,
+            securityDeposit: 48000,
+          },
+        })
+      ).json()
+    ).agreement as { signToken: string };
+
+    expect(
+      (
+        await request.post("/api/agreements/sign", {
+          data: { token: agr1.signToken, signerName: "Sourav Basu", consent: true },
+        })
+      ).status()
+    ).toBe(400);
+    expect(
+      (
+        await request.post("/api/agreements/sign", {
+          data: { token: agr2.signToken, signerName: "Sourav Basu", consent: true },
+        })
+      ).status()
+    ).toBe(200);
+
+    // 3. Onboard via audited override & end tenancy -> ended tenant gets 403 on repair requests
+    const onboardRes = await request.patch(`/api/admin/rental-applications/${appB.id}`, {
+      data: {
+        action: "onboard",
+        startDate: new Date().toISOString().slice(0, 10),
+        overrideReason: "Synthetic E2E tenancy exit test",
+      },
+    });
+    expect(onboardRes.status()).toBe(200);
+    const { tenancyId, initialPassword } = (await onboardRes.json()) as {
+      tenancyId: number;
+      initialPassword: string;
+    };
+    expect(initialPassword).toBeTruthy();
+
+    // Verify new tenant can log in before exit, then admin closes tenancy & revokes access
+    const tenantCtx = await browser.newContext();
+    expect(
+      (
+        await tenantCtx.request.post("/api/auth/login", {
+          data: { email: tenantEmail, password: initialPassword },
+        })
+      ).status()
+    ).toBe(200);
+
+    // Close without key return -> blocked (400); with key return -> 200
+    expect(
+      (
+        await request.post(`/api/admin/operations/tenancies/${tenancyId}/close`, {
+          data: { keysReturned: false },
+        })
+      ).status()
+    ).toBe(400);
+    expect(
+      (
+        await request.post(`/api/admin/operations/tenancies/${tenancyId}/close`, {
+          data: { keysReturned: true, depositSettlementNotes: "Settled" },
+        })
+      ).status()
+    ).toBe(200);
+
+    // Ended tenant session is deactivated/blocked from filing new repair requests (401 or 403)
+    const blockedTicket = await tenantCtx.request.post("/api/tenant-requests", {
+      data: {
+        tenantName: "Sourav Basu",
+        phone: "+91 98305 33344",
+        propertyReference: "PS The 102",
+        description: "Post-exit ticket check",
+      },
+    });
+    expect([401, 403]).toContain(blockedTicket.status());
+    await tenantCtx.close();
+  });
+
+  test("Agent workspace stays separate from global administration and unassigned records", async ({ request, page }) => {
+    expect((await request.post("/api/auth/login", {
+      data: { email: "admin@ibhan.in", password: process.env.ADMIN_PASSWORD },
+    })).status()).toBe(200);
+    const email = `agent.${Date.now()}@example.com`;
+    const password = "Synthetic-test-only";
+    expect((await request.post("/api/admin/agents", {
+      data: { email, password, fullName: "Test Coordinator", phone: "+91 98300 88123" },
+    })).status()).toBe(201);
+    const agent = page.request;
+    expect((await agent.post("/api/auth/login", { data: { email, password } })).status()).toBe(200);
+    expect((await agent.get("/api/agent/workspace")).status()).toBe(200);
+    for (const path of ["listings", "rentals/pipeline", "payments"]) {
+      expect((await agent.get(`/api/admin/${path}`)).status()).toBe(403);
+    }
+    expect((await agent.post("/api/agent/consultations", { data: { leadId: 1, outcome: "Test" } })).status()).toBe(403);
+    expect((await agent.post("/api/agent/visits/1/outcome", { data: { attended: true } })).status()).toBe(403);
+    expect((await agent.post("/api/agent/inspections", {
+      data: { propertyId: 1, visitDate: "2026-12-16" },
+    })).status()).toBe(403);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/agent");
+    await expect(page.getByLabel("Assigned property")).toBeVisible();
   });
 });

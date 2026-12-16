@@ -67,7 +67,10 @@ export function ManageAppointmentClient() {
   useEffect(() => {
     let active = true;
     fetch(`/api/appointments/slots?date=${encodeURIComponent(newDate)}`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Slots unavailable");
+        return res.json();
+      })
       .then((data: { slots?: SlotItem[] }) => {
         if (!active) return;
         const list = Array.isArray(data.slots) ? data.slots : [];
@@ -76,7 +79,11 @@ export function ManageAppointmentClient() {
         setSelectedSlot(first ? first.slot : "");
       })
       .catch(() => {
-        if (active) setSlots([]);
+        if (active) {
+          setSlots([]);
+          setSelectedSlot("");
+          setError("Could not load available times. Choose another day or reload to retry.");
+        }
       });
     return () => {
       active = false;
@@ -85,7 +92,7 @@ export function ManageAppointmentClient() {
 
   async function handleReschedule(e: FormEvent) {
     e.preventDefault();
-    if (!selectedSlot) return;
+    if (!slots.some((item) => item.available && item.slot === selectedSlot)) return;
     setError(null);
     setNotice(null);
     setSaving(true);
@@ -191,7 +198,13 @@ export function ManageAppointmentClient() {
                   1. Choose a new date
                 </span>
               </span>
-              <CalendarDatePicker value={newDate} onChange={setNewDate} />
+              <CalendarDatePicker value={newDate} onChange={(day) => {
+                if (day === newDate) return;
+                setSlots([]);
+                setSelectedSlot("");
+                setError(null);
+                setNewDate(day);
+              }} />
             </div>
 
             <div>

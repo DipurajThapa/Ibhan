@@ -1,3 +1,4 @@
+import { releaseUnusedHold } from "@/lib/repositories/listingAvailability";
 import { SITE_CONFIG } from "@/config/site";
 import { getDb } from "@/lib/db/client";
 import {
@@ -132,7 +133,7 @@ export function scheduleAppointmentReminders(): {
       manageUrl,
     });
     const inserted = enqueueAutomationJob({
-      idempotencyKey: `apt-reminder:${ref}:${String(row.scheduled_date)}`,
+      idempotencyKey: `apt-reminder:${ref}:${String(row.scheduled_date)}:${String(row.time_slot)}`,
       eventType: "appointment_approaching",
       entityId: ref,
       channel: "email",
@@ -204,6 +205,57 @@ export function runRentalLifecycleAutomations(): {
   let escalationsCreated = 0;
   let agreementRemindersQueued = 0;
 
+  // A lease starts on the local calendar date. Expiry still requires a confirmed exit.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(now);
+  db.prepare(`UPDATE tenancies SET status = 'active', updated_at = ?
+              WHERE status = 'scheduled' AND start_date <= ? AND end_date >= ?`).run(nowIso, today, today);
+
+  // Queue idempotent 60-day and 30-day lease renewal reminders (never auto-ends tenancy by date)
+  const in60Days = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
+    new Date(now.getTime() + 60 * 86_400_000)
+  );
+  const in30Days = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
+    new Date(now.getTime() + 30 * 86_400_000)
+  );
+  const expiringTenancies = db
+    .prepare(
+      `SELECT t.id, t.property_id, t.end_date, u.email, u.full_name, p.society
+       FROM tenancies t
+       JOIN properties p ON p.id = t.property_id
+       JOIN users u ON u.id = t.tenant_user_id
+       WHERE t.status = 'active' AND t.end_date >= ? AND t.end_date <= ?`
+    )
+    .all(today, in60Days) as Array<{
+    id: number;
+    property_id: number;
+    end_date: string;
+    email: string;
+    full_name: string;
+    society: string;
+  }>;
+  for (const ten of expiringTenancies) {
+    const bucket = ten.end_date <= in30Days ? "30d" : "60d";
+    if (ten.email) {
+      enqueueAutomationJob({
+        idempotencyKey: `lease-renewal:${ten.id}:${bucket}`,
+        eventType: "agreement_nearing_expiry",
+        entityId: String(ten.id),
+        channel: "email",
+        recipient: ten.email,
+        payload: {
+          subject: `Upcoming lease renewal notice (${ten.society}, ends ${ten.end_date})`,
+          text: [
+            `Hello ${ten.full_name},`,
+            `Your current tenancy for ${ten.society} runs until ${ten.end_date}.`,
+            `Let our Joka desk know whether you plan to renew or schedule a move-out inspection.`,
+            `Warm regards,`,
+            SITE_CONFIG.brandName,
+          ].join("\n"),
+        },
+      });
+    }
+  }
+
   // 1. Flag and release expired active reservations
   const expired = db
     .prepare(
@@ -215,13 +267,11 @@ export function runRentalLifecycleAutomations(): {
     db.prepare(
       "UPDATE property_reservations SET status = 'expired', updated_at = ? WHERE id = ?"
     ).run(nowIso, Number(res.id));
-    db.prepare(
-      "UPDATE rental_listings SET status = 'published', updated_at = ? WHERE id = ? AND status = 'hold_pending_approval'"
-    ).run(nowIso, Number(res.listing_id));
+    releaseUnusedHold(Number(res.listing_id), nowIso);
     if (res.lead_id) {
       db.prepare(
         `INSERT INTO crm_lead_activities (lead_id, actor, activity_type, summary, details_json, created_at)
-         VALUES (?, 'system:automation', 'reservation_expired', 'Property reservation expired and flat returned to active listings', '{}', ?)`
+         VALUES (?, 'system:automation', 'reservation_expired', 'Property reservation expired', '{}', ?)`
       ).run(Number(res.lead_id), nowIso);
     }
     expiredReservationsReleased++;
@@ -314,6 +364,9 @@ export async function processPendingJobs(limit = 20): Promise<{
 }> {
   const db = getDb();
   const nowIso = new Date().toISOString();
+  // An interrupted delivery is ambiguous. Flag it for reconciliation before resending.
+  db.prepare(`UPDATE automation_jobs SET status = 'failed', last_error = 'Delivery interrupted. Check provider before retry.'
+              WHERE status = 'processing' AND updated_at < ?`).run(new Date(Date.now() - 300_000).toISOString());
   const rows = db
     .prepare(
       `SELECT id, event_type, entity_id, channel, recipient, payload_json, attempts
@@ -332,6 +385,10 @@ export async function processPendingJobs(limit = 20): Promise<{
   for (const row of rows) {
     const id = Number(row.id);
     const attempts = Number(row.attempts || 0) + 1;
+    const claimed = db.prepare(`UPDATE automation_jobs SET status = 'processing', updated_at = ?
+      WHERE id = ? AND status IN ('pending','retrying') AND attempts = ?`)
+      .run(new Date().toISOString(), id, attempts - 1);
+    if (!claimed.changes) continue;
     const channel = String(row.channel);
     const recipient = String(row.recipient || "");
     const eventType = String(row.event_type);
@@ -400,7 +457,7 @@ export async function processPendingJobs(limit = 20): Promise<{
     }
   }
 
-  return { processed: rows.length, completed, failed };
+  return { processed: completed + failed, completed, failed };
 }
 
 export function listRecentAutomationJobs(limit = 25): AutomationJobRecord[] {

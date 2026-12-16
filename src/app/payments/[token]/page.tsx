@@ -26,7 +26,7 @@ export default async function PaymentPage({
           { label: "UPI Payment" },
         ]}
         title="Complete your UPI payment"
-        intro="Pay directly to Ibhan's UPI ID and share your UTR reference below. Our team checks the bank statement before issuing your receipt and starting onboarding."
+        intro="Confirm the payee before paying and share your transaction reference below. Our team checks the bank statement before issuing your receipt and starting onboarding."
       />
       <section className="bg-[#F5F3EE] pb-16">
         <div className="mx-auto max-w-[820px] px-5 sm:px-8 lg:px-10">

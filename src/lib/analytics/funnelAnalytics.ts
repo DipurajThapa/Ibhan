@@ -1,3 +1,4 @@
+import { isPublicAnalyticsPath } from "./publicPath";
 import { getDb } from "@/lib/db/client";
 
 export const ALLOWED_FUNNEL_EVENTS = new Set([
@@ -28,7 +29,7 @@ export interface FunnelAnalyticsSummary {
 
 /**
  * Privacy-preserving first-party funnel analytics.
- * Stores strictly aggregate event counts and UTM attribution — zero PII, zero cookies, zero IPs.
+ * Records individual public events and campaign tags for aggregate reporting.
  */
 export const funnelAnalyticsRepo = {
   record(input: {
@@ -41,7 +42,9 @@ export const funnelAnalyticsRepo = {
     utmContent?: string;
     clickId?: string;
   }): boolean {
-    if (!ALLOWED_FUNNEL_EVENTS.has(input.eventName)) return false;
+    if (!ALLOWED_FUNNEL_EVENTS.has(input.eventName) || !isPublicAnalyticsPath(input.pagePath)) return false;
+    const tag = (value = "") =>
+      /^[a-z0-9 _.:+-]*$/i.test(value) && !/\d{10}/.test(value) ? value : "";
     const db = getDb();
     db.prepare(
       `INSERT INTO funnel_events (
@@ -51,12 +54,12 @@ export const funnelAnalyticsRepo = {
     ).run(
       input.eventName,
       input.pagePath.slice(0, 160),
-      (input.entitySlug || "").slice(0, 100),
-      (input.utmSource || "").slice(0, 80),
-      (input.utmMedium || "").slice(0, 80),
-      (input.utmCampaign || "").slice(0, 80),
-      (input.utmContent || "").slice(0, 100),
-      (input.clickId || "").slice(0, 120),
+      tag(input.entitySlug).slice(0, 100),
+      tag(input.utmSource).slice(0, 80),
+      tag(input.utmMedium).slice(0, 80),
+      tag(input.utmCampaign).slice(0, 80),
+      tag(input.utmContent).slice(0, 100),
+      "",
       new Date().toISOString()
     );
     return true;
@@ -90,6 +93,7 @@ export const funnelAnalyticsRepo = {
       .prepare(
         `SELECT page_path AS page, COUNT(*) AS total
          FROM funnel_events
+         WHERE page_path NOT LIKE '/payments/%' AND page_path NOT LIKE '/agreements/%'
          GROUP BY page_path
          ORDER BY total DESC
          LIMIT 6`

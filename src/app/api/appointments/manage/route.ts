@@ -1,3 +1,4 @@
+import type { AppointmentRecord } from "@/lib/repositories/appointmentsRepository";
 import { checkRateLimit } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
 import { appointmentsRepository } from "@/lib/repositories/appointmentsRepository";
@@ -13,6 +14,10 @@ export async function GET(request: Request) {
       { status: 404 }
     );
   }
+  return summary(appointment);
+}
+
+function summary(appointment: AppointmentRecord) {
   return NextResponse.json({
     ok: true,
     appointment: {
@@ -50,7 +55,7 @@ export async function PATCH(request: Request) {
 
     if (body.action === "cancel") {
       const result = appointmentsRepository.cancelByToken(token);
-      return NextResponse.json(result, { status: result.ok ? 200 : 404 });
+      return result.ok ? summary(result.appointment) : NextResponse.json(result, { status: 400 });
     }
 
     if (body.action === "reschedule") {
@@ -62,7 +67,7 @@ export async function PATCH(request: Request) {
       if (!result.ok) {
         return NextResponse.json(result, { status: result.conflict ? 409 : 400 });
       }
-      return NextResponse.json(result, { status: 200 });
+      return summary(result.appointment);
     }
 
     return NextResponse.json({ ok: false, error: "Unsupported action." }, { status: 400 });

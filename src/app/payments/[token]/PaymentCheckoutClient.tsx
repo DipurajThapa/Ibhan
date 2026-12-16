@@ -101,7 +101,7 @@ export function PaymentCheckoutClient({ token }: { token: string }) {
             ₹{payment.amountInr.toLocaleString("en-IN")}
           </p>
           <p className="mt-1 text-sm text-[#5C635A]">
-            Payee: <strong className="text-[#262924]">{payment.recipientType === "owner" ? "Property Owner" : "Ibhan Property Management"}</strong> · UPI ID: <strong className="text-[#262924]">{payment.upiVpa}</strong>
+            Payee: <strong className="text-[#262924]">{payment.recipientType === "owner" ? "Property Owner" : "Ibhan Property Management"}</strong>
           </p>
         </div>
         <span className="rounded-full bg-[#EEF1F4] px-3.5 py-1 text-xs font-semibold capitalize text-[#3D5266]">
@@ -160,12 +160,13 @@ export function PaymentCheckoutClient({ token }: { token: string }) {
 
           {payment.status === "rejected" && (
             <div className="rounded-[10px] border border-[#B5453A] bg-[#F8ECEB] p-4 text-sm text-[#92352C]">
-              Your earlier reference could not be matched ({payment.notes || "please re-check your UTR"}). Enter the correct UTR below.
+              Your earlier reference could not be matched. Enter the correct UTR below.
             </div>
           )}
 
+          {payment.upiUri ? (
           <div className="rounded-[10px] border border-[#DDD9D0] bg-[#F5F3EE]/70 p-5">
-            <p className="text-sm font-semibold text-[#262924]">Step 1: Pay via any UPI app</p>
+            <p className="text-sm font-semibold text-[#262924]">Pay via any UPI app</p>
             <p className="mt-1 text-sm text-[#5C635A]">
               Send ₹{payment.amountInr.toLocaleString("en-IN")} to{" "}
               <strong className="text-[#262924]">{payment.upiVpa}</strong> with note{" "}
@@ -176,10 +177,14 @@ export function PaymentCheckoutClient({ token }: { token: string }) {
             </a>
           </div>
 
-          <form onSubmit={handleSubmitUtr} className="space-y-4">
+          ) : payment.status === "requested" ? (
+            <p>Confirm the payee and account directly with your coordinator before transferring money. If already paid, submit your reference below.</p>
+          ) : null}
+
+          {payment.status !== "reference_submitted" && <form onSubmit={handleSubmitUtr} className="space-y-4">
             <div>
               <label htmlFor="payment-utr" className="field-label">
-                Step 2: Enter your 12-digit UPI UTR / transaction reference
+                Enter your UPI UTR or transaction reference
               </label>
               <input
                 id="payment-utr"
@@ -200,7 +205,7 @@ export function PaymentCheckoutClient({ token }: { token: string }) {
             <button type="submit" disabled={submitting} className="btn btn-dark">
               {submitting ? "Submitting reference..." : "Submit UPI reference for verification"}
             </button>
-          </form>
+          </form>}
         </>
       )}
     </div>

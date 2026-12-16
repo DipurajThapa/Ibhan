@@ -22,6 +22,14 @@ export async function PATCH(
       notes?: string;
     };
 
+    const current = paymentsRepository.getById(paymentId);
+    if (current?.status === "verified" && body.action === "reject") {
+      return NextResponse.json({ ok: false, error: "A verified receipt cannot be rejected." }, { status: 409 });
+    }
+    if (body.action === "verify" && current && current.status !== "verified" &&
+        (current.status !== "reference_submitted" || !current.customerUtr)) {
+      return NextResponse.json({ ok: false, error: "A submitted transaction reference is required before verification." }, { status: 409 });
+    }
     if (body.action === "verify") {
       const payment = paymentsRepository.verifyPayment(
         paymentId,
