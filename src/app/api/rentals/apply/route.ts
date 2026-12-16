@@ -37,6 +37,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Enter a valid email address." }, { status: 400 });
     }
 
+    const attribution =
+      body.attribution && typeof body.attribution === "object" && !Array.isArray(body.attribution)
+        ? (body.attribution as Record<string, string>)
+        : {};
+
     const result = rentalApplicationsRepository.submitApplication({
       listingSlug,
       applicantName,
@@ -46,6 +51,7 @@ export async function POST(request: Request) {
       occupation: String(body.occupation || ""),
       desiredMoveIn: String(body.desiredMoveIn || ""),
       notes: String(body.notes || ""),
+      attribution,
     });
 
     if (!result.ok) {

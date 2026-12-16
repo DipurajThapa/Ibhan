@@ -625,9 +625,14 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
 
-  db.exec(
-    "CREATE INDEX IF NOT EXISTS idx_tenant_requests_user_id ON tenant_requests (user_id, created_at DESC);"
-  );
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_tenant_requests_user_id ON tenant_requests (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_crm_leads_stage_created ON crm_leads (stage, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_crm_leads_type_priority ON crm_leads (lead_type, priority, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_crm_leads_contact_id ON crm_leads (contact_id);
+    CREATE INDEX IF NOT EXISTS idx_crm_tasks_status_due ON crm_follow_up_tasks (status, due_at);
+    CREATE INDEX IF NOT EXISTS idx_funnel_events_campaign ON funnel_events (utm_source, utm_campaign, event_name);
+  `);
 }
 
 function ensureColumn(

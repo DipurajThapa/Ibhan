@@ -69,7 +69,10 @@ export class SqliteSubmissionRepository {
         ownerLocation: payload.ownerLocation,
         whatsappConsent: payload.whatsappConsent,
         notes: payload.notes,
-        metadata: { service: payload.serviceScope },
+        metadata: {
+          ...(payload.metadata || {}),
+          service: payload.serviceScope,
+        },
       },
       { referenceId, save: saveEnquiry }
     );

@@ -602,7 +602,12 @@ export function LeadPipelineTab({
                                 key={k}
                                 className="break-all rounded-[6px] border border-[#EAE6DD] bg-[#F5F3EE] px-2 py-0.5 text-xs text-[#52564F]"
                               >
-                                {k}: {v}
+                                {k}:{" "}
+                                {typeof v === "object" && v !== null
+                                  ? Array.isArray(v)
+                                    ? `${v.length} matched`
+                                    : JSON.stringify(v)
+                                  : String(v ?? "")}
                               </span>
                             ))}
                           </div>
@@ -610,7 +615,7 @@ export function LeadPipelineTab({
 
                         {lead.notes && (
                           <p className="mt-2 wrap-anywhere rounded-[6px] bg-[#F5F3EE] px-3 py-2 text-xs text-[#1E211D]">
-                            Owner note: {lead.notes}
+                            Note: {lead.notes}
                           </p>
                         )}
                       </div>

@@ -62,6 +62,17 @@ export function EditorialHero() {
               </Link>
             </div>
 
+            <p className="mt-4 text-sm text-[#5C635A]">
+              Looking for a flat to rent in Joka?{" "}
+              <Link
+                href="/rentals"
+                className="font-semibold text-[#3D5266] underline decoration-[#3D5266]/60 underline-offset-4 hover:decoration-[#3D5266]"
+              >
+                Browse verified rental flats
+              </Link>
+              .
+            </p>
+
             <ul className="mt-10 grid gap-4 border-t border-[#DDD9D0] pt-6 sm:grid-cols-3">
               {PROMISES.map((promise) => (
                 <li key={promise.title}>

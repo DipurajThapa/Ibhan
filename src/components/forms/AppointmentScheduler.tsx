@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDatePicker } from "@/components/forms/CalendarDatePicker";
-import { trackFunnelEvent } from "@/lib/analytics/trackEvent";
+import { readUtmAttribution, trackFunnelEvent } from "@/lib/analytics/trackEvent";
 import { postJson } from "@/lib/api/postJson";
 import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
 import { ENQUIRY_LOCALITIES } from "@/lib/crm/types";
@@ -164,6 +164,7 @@ export function AppointmentScheduler({
           timeSlot: selectedSlot,
           notes: String(data.get("notes") ?? "").trim(),
           sourcePage,
+          attribution: readUtmAttribution(),
           website: data.get("website"),
         },
         "Could not book that slot right now."

@@ -99,7 +99,7 @@ export interface LeadCreateInput {
   urgency?: "routine" | "urgent";
   whatsappConsent?: boolean;
   notes?: string;
-  metadata?: Record<string, string>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface CrmLeadRecord {
@@ -116,7 +116,7 @@ export interface CrmLeadRecord {
   configuration: string;
   ownerLocation: string;
   urgency: string;
-  metadata: Record<string, string>;
+  metadata: Record<string, unknown>;
   notes: string;
   whatsappConsent: boolean;
   leadScore: number;

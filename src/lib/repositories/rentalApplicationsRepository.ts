@@ -57,6 +57,7 @@ export const rentalApplicationsRepository = {
     occupation?: string;
     desiredMoveIn?: string;
     notes?: string;
+    attribution?: Record<string, string>;
   }): { ok: true; application: RentalApplicationRecord } | { ok: false; error: string } {
     const db = getDb();
     const listing = db
@@ -78,6 +79,36 @@ export const rentalApplicationsRepository = {
     const referenceId = generateReferenceId("IBH-APP");
     const cleanPhone = normalizePhone(input.applicantPhone);
     const cleanEmail = (input.applicantEmail || "").trim().toLowerCase();
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    const phoneTail = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+
+    // Duplicate application prevention: block duplicate active application for same flat & applicant
+    const duplicateApp = db
+      .prepare(
+        `SELECT reference_id
+         FROM rental_applications
+         WHERE listing_id = ?
+           AND status IN ('submitted', 'owner_approved')
+           AND (
+             (? != '' AND LOWER(TRIM(applicant_email)) = ?)
+             OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(applicant_phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
+           )
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(Number(listing.id), cleanEmail, cleanEmail, phoneTail, phoneTail) as
+      | { reference_id?: string }
+      | undefined;
+    if (duplicateApp?.reference_id) {
+      return {
+        ok: false,
+        error: `You already have an active application for this flat (${duplicateApp.reference_id}). Our Joka coordinator will follow up with you shortly.`,
+      };
+    }
+
+    const cleanNotes = (input.notes || "").trim().slice(0, 4000);
+    const cleanOccupation = (input.occupation || "").trim().slice(0, 200);
+    const cleanMoveIn = (input.desiredMoveIn || "").trim().slice(0, 40);
+    const occupantCount = Math.max(1, Math.min(12, Math.round(Number(input.occupantCount || 1))));
 
     const info = db
       .prepare(
@@ -94,15 +125,18 @@ export const rentalApplicationsRepository = {
         input.applicantName.trim().slice(0, 120),
         cleanEmail.slice(0, 160),
         cleanPhone,
-        Math.max(1, Math.min(12, Math.round(Number(input.occupantCount || 1)))),
-        (input.occupation || "").trim().slice(0, 140),
-        (input.desiredMoveIn || "").trim().slice(0, 40),
-        (input.notes || "").trim().slice(0, 1000),
+        occupantCount,
+        cleanOccupation,
+        cleanMoveIn,
+        cleanNotes,
         nowIso,
         nowIso
       );
 
     const appId = Number(info.lastInsertRowid);
+    const summaryPrefix = `Rental application ${referenceId} for ${String(listing.title)} (${occupantCount} occupant(s), ${cleanOccupation || "applicant"})`;
+    const fullLeadNotes = cleanNotes ? `${summaryPrefix}\n\nApplicant notes: ${cleanNotes}` : summaryPrefix;
+
     const leadResult = captureAndAutomateLead({
       leadType: "rental_enquiry",
       persona: "prospective_tenant",
@@ -111,11 +145,14 @@ export const rentalApplicationsRepository = {
       phone: cleanPhone,
       email: cleanEmail,
       locality: String(listing.locality),
-      notes: `Rental application ${referenceId} for ${String(listing.title)} (${input.occupation || "applicant"})`,
+      notes: fullLeadNotes,
       metadata: {
+        ...(input.attribution || {}),
         applicationRef: referenceId,
         listingSlug: input.listingSlug.trim(),
-        desiredMoveIn: input.desiredMoveIn || "",
+        desiredMoveIn: cleanMoveIn,
+        occupantCount,
+        occupation: cleanOccupation,
       },
     });
 

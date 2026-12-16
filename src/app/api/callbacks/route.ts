@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       locality?: string;
       whatsappConsent?: boolean;
       sourcePage?: string;
+      metadata?: Record<string, unknown>;
       website?: string;
     };
 
@@ -65,6 +66,10 @@ export async function POST(request: Request) {
       locality: locality.slice(0, 140),
       whatsappConsent: Boolean(body.whatsappConsent),
       sourcePage: String(body.sourcePage || "home").trim().slice(0, 80),
+      metadata:
+        body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+          ? body.metadata
+          : undefined,
     });
 
     return NextResponse.json(result, { status: 201 });

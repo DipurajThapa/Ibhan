@@ -69,23 +69,33 @@ export async function POST(request: Request) {
       );
     }
 
+    const serviceProvided = ALLOWED_SERVICES.has(body.serviceScope as ServiceScope);
+    const incomingMeta =
+      body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+        ? (body.metadata as Record<string, unknown>)
+        : {};
+
     const payload: OwnerEnquiryPayload = {
       // The form stays short; staff ask the rest on the first call.
       propertyStatus: NOT_ASKED,
       propertyType: NOT_ASKED,
-      serviceScope: ALLOWED_SERVICES.has(body.serviceScope as ServiceScope)
+      serviceScope: serviceProvided
         ? (body.serviceScope as ServiceScope)
         : "property-management",
       locality: locality.slice(0, 160),
       configuration: NOT_ASKED,
       ownerLocation: locationFromPhone(phone),
-      notes: String(body.notes || "").trim().slice(0, 2000),
+      notes: String(body.notes || "").trim().slice(0, 4000),
       fullName: fullName.slice(0, 120),
       phone,
       email: email.toLowerCase(),
       preferredContactTime: NOT_ASKED,
       whatsappConsent: Boolean(body.whatsappConsent),
       sourcePage: String(body.sourcePage || "contact").trim().slice(0, 80),
+      metadata: {
+        ...incomingMeta,
+        ...(serviceProvided ? {} : { needsServiceTriage: true }),
+      },
     };
 
     const result = sqliteSubmissionRepo.saveOwnerEnquiry(payload);

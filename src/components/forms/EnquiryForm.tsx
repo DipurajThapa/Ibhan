@@ -400,7 +400,7 @@ export function EnquiryForm({
               id={`${id}-notes`}
               name="notes"
               rows={3}
-              maxLength={1000}
+              maxLength={4000}
               className="field py-3 leading-[1.6]"
             />
           </div>

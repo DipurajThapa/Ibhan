@@ -10,6 +10,7 @@ export interface CallbackRequestPayload {
   locality: string;
   whatsappConsent: boolean;
   sourcePage?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export const callbacksRepository = {
@@ -45,6 +46,7 @@ export const callbacksRepository = {
         phone: payload.phone,
         locality: payload.locality,
         whatsappConsent: payload.whatsappConsent,
+        metadata: payload.metadata,
       },
       { referenceId, save: saveCallback }
     );

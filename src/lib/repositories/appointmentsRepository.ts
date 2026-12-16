@@ -66,6 +66,7 @@ export interface BookAppointmentInput {
   timeSlot: string;
   notes?: string;
   sourcePage?: string;
+  attribution?: Record<string, string>;
 }
 
 function mapRow(row: Record<string, unknown>): AppointmentRecord {
@@ -229,6 +230,7 @@ export const appointmentsRepository = {
         locality: input.locality,
         notes: input.notes,
         metadata: {
+          ...(input.attribution || {}),
           scheduledDate: cleanDate,
           timeSlot: cleanSlot,
           ...(input.listingSlug ? { listingSlug: input.listingSlug } : {}),

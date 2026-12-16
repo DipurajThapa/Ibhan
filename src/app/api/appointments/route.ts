@@ -74,6 +74,10 @@ export async function POST(request: Request) {
       timeSlot,
       notes: String(body.notes || "").trim(),
       sourcePage: String(body.sourcePage || "appointment_booking").trim(),
+      attribution:
+        body.attribution && typeof body.attribution === "object" && !Array.isArray(body.attribution)
+          ? (body.attribution as Record<string, string>)
+          : undefined,
     });
 
     if (!outcome.ok) {

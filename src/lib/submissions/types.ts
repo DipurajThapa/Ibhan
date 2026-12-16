@@ -17,6 +17,7 @@ export interface OwnerEnquiryPayload {
   preferredContactTime: string;
   whatsappConsent?: boolean;
   sourcePage?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export type IssueCategory =

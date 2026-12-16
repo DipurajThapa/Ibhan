@@ -352,6 +352,81 @@ function saveLead(
   const cleanPhone = input.phone.trim();
   const cleanEmail = (input.email || "").trim().toLowerCase();
   const phoneTail = phoneTail10(cleanPhone);
+
+  // Duplicate submission prevention (5-minute window for identical phone + type + locality + page)
+  const fiveMinutesAgoIso = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
+  const recentDuplicate = phoneTail
+    ? (db
+        .prepare(
+          `SELECT id, reference_id, notes, metadata_json, assigned_coordinator, lead_score, priority, next_follow_up_at, created_at
+           FROM crm_leads
+           WHERE SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?
+             AND lead_type = ?
+             AND LOWER(TRIM(locality)) = LOWER(TRIM(?))
+             AND source_page = ?
+             AND created_at >= ?
+           ORDER BY id DESC LIMIT 1`
+        )
+        .get(
+          phoneTail,
+          input.leadType,
+          input.locality.trim(),
+          input.sourcePage.trim() || "website",
+          fiveMinutesAgoIso
+        ) as
+        | {
+            id: number;
+            reference_id: string;
+            notes: string;
+            metadata_json: string;
+            assigned_coordinator: string;
+            lead_score: number;
+            priority: LeadPriority;
+            next_follow_up_at: string;
+            created_at: string;
+          }
+        | undefined)
+    : undefined;
+
+  if (recentDuplicate) {
+    const incomingNotes = (input.notes || "").trim();
+    const mergedNotes =
+      incomingNotes && !recentDuplicate.notes.includes(incomingNotes)
+        ? `${recentDuplicate.notes}\n${incomingNotes}`.trim().slice(0, 4000)
+        : recentDuplicate.notes;
+    let existingMeta: Record<string, unknown> = {};
+    try {
+      existingMeta = JSON.parse(recentDuplicate.metadata_json || "{}") as Record<string, unknown>;
+    } catch {
+      existingMeta = {};
+    }
+    const mergedMeta = { ...existingMeta, ...(input.metadata || {}) };
+    db.prepare(
+      "UPDATE crm_leads SET notes = ?, metadata_json = ?, updated_at = ? WHERE id = ?"
+    ).run(mergedNotes, JSON.stringify(mergedMeta), nowIso, recentDuplicate.id);
+    db.prepare(
+      `INSERT INTO crm_lead_activities (lead_id, actor, activity_type, summary, details_json, created_at)
+       VALUES (?, 'system:dedup', 'duplicate_submission_merged', ?, '{}', ?)`
+    ).run(
+      recentDuplicate.id,
+      `Duplicate submission merged into ${recentDuplicate.reference_id} (no duplicate tasks created)`,
+      nowIso
+    );
+    const whatsappUrl = buildWhatsAppUrl(
+      `Hello Ibhan Property Management. Following up on my request (${recentDuplicate.reference_id}) for ${input.locality.trim()}.`
+    );
+    return {
+      result: {
+        ok: true,
+        referenceId: recentDuplicate.reference_id,
+        assignedCoordinator: recentDuplicate.assigned_coordinator,
+        slaSummary: `We reply within ${slaHours} working hours (Monday to Saturday).`,
+        whatsappUrl,
+      },
+      mirror: () => undefined,
+    };
+  }
+
   const existingPrior = db
     .prepare(
       `SELECT reference_id, phone, email
@@ -452,6 +527,55 @@ function saveLead(
     contactId = Number(cInfo.lastInsertRowid);
   }
 
+  // Automatic verified property matching for rental seekers
+  const matchedListings: Array<{ slug: string; title: string; monthlyRent: number; society: string }> = [];
+  if (input.leadType === "rental_enquiry") {
+    const published = db
+      .prepare(
+        `SELECT slug, title, society, locality, configuration, monthly_rent
+         FROM rental_listings
+         WHERE status = 'published' AND verified = 1
+         ORDER BY monthly_rent ASC`
+      )
+      .all() as Array<{
+      slug: string;
+      title: string;
+      society: string;
+      locality: string;
+      configuration: string;
+      monthly_rent: number;
+    }>;
+    const wantedConfig = String(input.configuration || meta.configuration || "").toLowerCase();
+    const wantedLoc = input.locality.trim().toLowerCase();
+    for (const item of published) {
+      const budgetOk = budgetInr <= 0 || Number(item.monthly_rent) <= budgetInr;
+      const configOk =
+        !wantedConfig ||
+        wantedConfig.includes("not") ||
+        item.configuration.toLowerCase().includes(wantedConfig.replace(" flat", "").trim()) ||
+        wantedConfig.includes(item.configuration.toLowerCase());
+      const locOk =
+        !wantedLoc ||
+        wantedLoc.includes("joka") ||
+        item.locality.toLowerCase().includes(wantedLoc) ||
+        wantedLoc.includes(item.society.toLowerCase());
+      if (budgetOk && configOk && locOk) {
+        matchedListings.push({
+          slug: item.slug,
+          title: item.title,
+          monthlyRent: Number(item.monthly_rent),
+          society: item.society,
+        });
+      }
+      if (matchedListings.length >= 3) break;
+    }
+  }
+
+  const finalMetadata =
+    matchedListings.length > 0
+      ? { ...(input.metadata || {}), matchedListings }
+      : input.metadata || {};
+
   const info = db
     .prepare(
       `
@@ -477,8 +601,8 @@ function saveLead(
       (input.configuration || "").trim(),
       (input.ownerLocation || "").trim(),
       input.urgency || "routine",
-      JSON.stringify(input.metadata || {}),
-      (input.notes || "").trim(),
+      JSON.stringify(finalMetadata),
+      (input.notes || "").trim().slice(0, 4000),
       input.whatsappConsent ? 1 : 0,
       score,
       priority,
@@ -497,7 +621,7 @@ function saveLead(
   if (input.leadType === "rental_enquiry" || input.leadType === "property_visit") {
     const initialRentalStage =
       input.leadType === "property_visit" ? "visit_scheduled" : "new_enquiry";
-    const listingSlug = input.metadata?.listingSlug?.trim();
+    const listingSlug = String(input.metadata?.listingSlug || "").trim();
     const matchedListing = listingSlug
       ? db
           .prepare("SELECT id FROM rental_listings WHERE slug = ? LIMIT 1")
