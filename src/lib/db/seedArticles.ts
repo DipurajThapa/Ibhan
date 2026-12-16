@@ -76,10 +76,51 @@ function migrateCoverImagesToWebp(db: SqliteDatabase): void {
   ).run();
 }
 
+const LEGACY_STARTER_SLUGS = new Set([
+  "5-checks-before-you-rent-out-your-flat-joka",
+  "monsoon-prep-checklist-kolkata-flats",
+  "managing-joka-flat-from-another-city-or-abroad",
+  "what-joka-housing-societies-ask-before-tenant-move-in",
+]);
+
 export function seedArticles(db: SqliteDatabase): void {
-  const row = db.prepare("SELECT COUNT(*) AS total FROM blog_posts").get();
-  // Only a brand-new database is filled, so an article staff delete stays deleted.
-  const apply = Number(row?.total) === 0 ? insertArticle : refreshUntouchedArticle;
-  for (const article of STARTER_ARTICLES) apply(db, article);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS seeded_starter_articles (
+      slug TEXT PRIMARY KEY,
+      seeded_at TEXT NOT NULL
+    )
+  `);
+
+  const postRow = db.prepare("SELECT COUNT(*) AS total FROM blog_posts").get();
+  const seededRow = db.prepare("SELECT COUNT(*) AS total FROM seeded_starter_articles").get();
+  const hasPosts = Number(postRow?.total || 0) > 0;
+  const hasSeedLog = Number(seededRow?.total || 0) > 0;
+
+  // Backfill seed log for databases created before seeded_starter_articles existed
+  // so deleted legacy starter articles are never re-inserted.
+  if (hasPosts && !hasSeedLog) {
+    const mark = db.prepare(
+      "INSERT OR IGNORE INTO seeded_starter_articles (slug, seeded_at) VALUES (?, ?)"
+    );
+    for (const slug of LEGACY_STARTER_SLUGS) {
+      mark.run(slug, REVISED_AT);
+    }
+  }
+
+  const isSeeded = db.prepare("SELECT 1 FROM seeded_starter_articles WHERE slug = ? LIMIT 1");
+  const existsInBlog = db.prepare("SELECT 1 FROM blog_posts WHERE slug = ? LIMIT 1");
+  const markSeeded = db.prepare(
+    "INSERT OR IGNORE INTO seeded_starter_articles (slug, seeded_at) VALUES (?, ?)"
+  );
+
+  for (const article of STARTER_ARTICLES) {
+    if (!hasPosts || (!isSeeded.get(article.slug) && !existsInBlog.get(article.slug))) {
+      insertArticle(db, article);
+    } else {
+      refreshUntouchedArticle(db, article);
+    }
+    markSeeded.run(article.slug, REVISED_AT);
+  }
+
   migrateCoverImagesToWebp(db);
 }

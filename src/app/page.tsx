@@ -7,9 +7,11 @@ import { OwnerGuidesFallback, OwnerGuidesPreview } from "@/components/sections/O
 import { PhotoCard } from "@/components/sections/PhotoCard";
 import { ProcessTimeline } from "@/components/sections/ProcessTimeline";
 import { Section } from "@/components/sections/Section";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { MEDIA_ASSETS } from "@/config/media";
 import { HOME_FAQS } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
+import { faqSchema } from "@/lib/seo/structuredData";
 import { Suspense } from "react";
 
 export const metadata = pageMetadata({
@@ -61,6 +63,7 @@ export default function HomePage() {
       <EditorialStatement />
       <JokaCommunitiesShowcase />
       <FaqAccordion faqs={HOME_FAQS} tone="white" />
+      <JsonLd data={faqSchema(HOME_FAQS, "/")} />
 
       <Suspense fallback={<OwnerGuidesFallback />}>
         <OwnerGuidesPreview />

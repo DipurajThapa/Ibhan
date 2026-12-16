@@ -127,30 +127,66 @@ export function slugifyListing(text: string): string {
     .slice(0, 80);
 }
 
+const PUBLIC_LISTING_COLUMNS = `
+  id, slug, title, society, locality, configuration, area_sqft, furnishing,
+  monthly_rent, security_deposit, maintenance_charges, available_from,
+  eligibility, description, amenities_json, nearby_json, photos_json,
+  status, verified, created_at, updated_at
+`;
+
+/** Strip accidental unit/flat numbers or raw phone numbers before public rendering. */
+function redactPublicText(text: string): string {
+  return text
+    .replace(/\b(?:flat|unit|apt|apartment)\s*(?:no\.?|number|#)?\s*[a-z]?-?\d{1,5}[a-z]?\b/gi, "unit")
+    .replace(/(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g, "[contact hidden]");
+}
+
+function mapPublicRow(row: Record<string, unknown>): RentalListing {
+  const mapped = mapRow(row);
+  return {
+    ...mapped,
+    title: redactPublicText(mapped.title),
+    description: redactPublicText(mapped.description),
+    eligibility: redactPublicText(mapped.eligibility),
+  };
+}
+
 export const rentalListingsRepository = {
   /** Publicly visible listings MUST be both published AND owner-verified. */
   listPublished(): RentalListing[] {
     const db = getDb();
     const rows = db
       .prepare(
-        `SELECT * FROM rental_listings
+        `SELECT ${PUBLIC_LISTING_COLUMNS} FROM rental_listings
          WHERE status = 'published' AND verified = 1
          ORDER BY updated_at DESC, id DESC`
       )
       .all();
-    return rows.map(mapRow);
+    return rows.map(mapPublicRow);
   },
 
   getPublishedBySlug(slug: string): RentalListing | null {
     const db = getDb();
     const row = db
       .prepare(
-        `SELECT * FROM rental_listings
+        `SELECT ${PUBLIC_LISTING_COLUMNS} FROM rental_listings
          WHERE slug = ? AND status = 'published' AND verified = 1
          LIMIT 1`
       )
       .get(slug.trim());
-    return row ? mapRow(row) : null;
+    return row ? mapPublicRow(row) : null;
+  },
+
+  getUnavailableVerifiedBySlug(slug: string): RentalListing | null {
+    const db = getDb();
+    const row = db
+      .prepare(
+        `SELECT ${PUBLIC_LISTING_COLUMNS} FROM rental_listings
+         WHERE slug = ? AND verified = 1 AND status IN ('rented', 'hold_pending_approval')
+         LIMIT 1`
+      )
+      .get(slug.trim());
+    return row ? mapPublicRow(row) : null;
   },
 
   listAllAdmin(): RentalListing[] {

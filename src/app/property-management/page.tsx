@@ -8,7 +8,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { MEDIA_ASSETS } from "@/config/media";
 import { SERVICES_DATA } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
-import { serviceSchema } from "@/lib/seo/structuredData";
+import { faqSchema, serviceSchema } from "@/lib/seo/structuredData";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -124,7 +124,21 @@ export default function PropertyManagementPage() {
             >
               managing a Joka flat from another city or abroad
             </Link>
-            .
+            , review our{" "}
+            <Link
+              href="/blog/monsoon-prep-checklist-kolkata-flats"
+              className="font-medium text-[#3D5266] underline underline-offset-4"
+            >
+              monsoon flat checklist
+            </Link>
+            , or see{" "}
+            <Link
+              href="/rental-management"
+              className="font-medium text-[#3D5266] underline underline-offset-4"
+            >
+              rental management
+            </Link>{" "}
+            when you are ready to let the home out.
           </>
         }
       >
@@ -171,6 +185,7 @@ export default function PropertyManagementPage() {
       </Section>
 
       <FaqAccordion faqs={FAQS} />
+      <JsonLd data={faqSchema(FAQS, PATH)} />
 
       <EnquirySection
         title="Ask about your home"

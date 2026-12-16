@@ -7,7 +7,7 @@ export function formatIndiaDate(
     year: "numeric",
   }
 ): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options });

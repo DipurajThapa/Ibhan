@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   // Search, sharing and answer-engine crawlers get titles and canonicals inside
   // <head>; visitors keep the faster streamed page.
   htmlLimitedBots:
-    /bot|crawl|spider|google|bing|yahoo|yandex|baidu|duckduck|facebook|whatsapp|perplexity|chatgpt|claude|slack|telegram|linkedin|pinterest|preview/i,
+    /bot|crawl|spider|google|bing|yahoo|yandex|baidu|duckduck|facebook|whatsapp|perplexity|chatgpt|oai-search|claude|cohere|meta-external|webindexer|applebot|slack|telegram|linkedin|pinterest|preview/i,
   cacheComponents: true,
   partialPrefetching: true,
   compress: true,
@@ -44,6 +44,15 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+        ],
+      },
+      {
+        source:
+          "/:route(admin|agent|owner|tenant-support|agreements|payments|appointments|newsletter)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
       {

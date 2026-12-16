@@ -15,6 +15,8 @@ interface PageSeo {
   path: string;
   /** Set to false for pages that should stay out of search results. */
   index?: boolean;
+  /** Optional override when an unindexed page (such as a rented flat notice) should still pass links. */
+  follow?: boolean;
   article?: { image: string; imageAlt: string; publishedAt: string; updatedAt: string };
 }
 
@@ -24,15 +26,17 @@ export function pageMetadata({
   description,
   path,
   index = true,
+  follow,
   article,
 }: PageSeo): Metadata {
+  const canonicalUrl = new URL(path, SITE_CONFIG.siteUrl).toString();
   const images = article
     ? [{ url: article.image, alt: article.imageAlt }]
     : [DEFAULT_SHARE_IMAGE];
   const shared = {
     title,
     description,
-    url: path,
+    url: canonicalUrl,
     siteName: SITE_CONFIG.brandName,
     locale: "en_IN",
     images,
@@ -41,7 +45,7 @@ export function pageMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: canonicalUrl },
     openGraph: article
       ? {
           ...shared,
@@ -51,6 +55,11 @@ export function pageMetadata({
         }
       : { ...shared, type: "website" },
     twitter: { card: "summary_large_image", title, description, images },
-    ...(index ? {} : { robots: { index: false, follow: false } }),
+    ...(index
+      ? {}
+      : {
+          robots: { index: false, follow: follow ?? false },
+          referrer: "no-referrer" as const,
+        }),
   };
 }

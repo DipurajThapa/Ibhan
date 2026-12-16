@@ -27,12 +27,13 @@ Run the last command in a second terminal. It opens every page in the sitemap an
 | `/` | A manager in Joka | property management in Joka, Kolkata |
 | `/property-management` | Care for a closed or family flat, repairs | vacant flat care Joka; home repairs Joka |
 | `/rental-management` | Help with renting out | rental management Joka |
-| `/about` | Can I trust them? | Ibhan property managers |
-| `/contact` | Get in touch | contact Ibhan |
+| `/rentals` | Verified flats available to rent | flats for rent in Joka Kolkata |
+| `/about` | Can I trust them? | Ibhan property managers Joka |
+| `/contact` | Get in touch | contact Ibhan Joka |
 | `/blog` | Practical guides | guides for Joka flat owners |
 | Blog articles | One specific question each | the question in the headline |
 
-If a new article would answer the same question as an old one, improve the old one.
+If a new article would answer the same question as an old one, improve the old one. Full brand, keyword, AEO, GEO, and governance specifications live in `docs/seo-aeo-geo/`.
 
 ## Publishing an article
 
@@ -50,7 +51,7 @@ Keep originals under 2,000 pixels wide and 500 KB in `public/images`, and regist
 
 ## Structured data
 
-Templates are in `src/lib/seo/structuredData.ts`: the business, services, breadcrumbs and articles. Do not add reviews, ratings, prices or opening hours that are not true and visible on the page. Google stopped showing FAQ results in May 2026, so questions and answers are plain page text.
+Templates are in `src/lib/seo/structuredData.ts`: the business (`LocalBusiness` and `RealEstateAgent`), services, breadcrumbs, `FAQPage` (paired strictly with visible `FaqAccordion` sections), `Apartment` / `Offer` on verified rentals, and `BlogPosting` articles. Do not add reviews, ratings, prices or opening hours that are not true and visible on the page. Never expose unit numbers or owner PII in public HTML or JSON-LD.
 
 ## Every month, after launch
 

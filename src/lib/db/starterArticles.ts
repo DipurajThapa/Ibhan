@@ -272,9 +272,63 @@ const SOCIETY_RULES: StarterArticle = {
   ],
 };
 
+const JOKA_CORRIDOR_GUIDE: StarterArticle = {
+  slug: "joka-metro-corridor-and-gated-societies-guide",
+  title: "Joka and the Purple Line corridor: a flat owner's guide",
+  summary:
+    "Verified connectivity on the Joka to Majerhat Metro, nearby schools and hospitals, rental demand drivers, and property care across Joka gated societies.",
+  category: "Joka Community Guides",
+  publishedAt: "2026-02-20T09:00:00.000Z",
+  featured: false,
+  coverImage: "/images/card-maintenance.webp",
+  coverAlt: "Well-maintained residential balcony with stone parapet, exterior wall sconce, and planters",
+  sections: [
+    {
+      heading: "",
+      paragraphs: [
+        "Most property owners in Joka bought inside large gated complexes along Diamond Harbour Road and adjacent internal lanes while working outside Kolkata or in other parts of the city. How easily a tenant or family reaches central Kolkata, schools, and hospitals shapes both upkeep needs and rental demand.",
+        "This guide covers verified transport links, local institutions, housing formats in Joka (700104), and practical routines for owners who do not live on site.",
+      ],
+    },
+    {
+      heading: "1. Purple Line Metro and road connectivity",
+      paragraphs: [
+        "Joka sits along Diamond Harbour Road (NH-12) in South-West Kolkata. The Kolkata Metro Purple Line (Line 3) runs an operational elevated stretch of seven stations connecting Joka, Thakurpukur, Sakher Bazar, Behala Chowrasta, Behala Bazar, Taratala, and Majerhat.",
+        "At Majerhat, commuters link directly to the suburban railway network, while the underground extension from Majerhat toward Mominpur, Park Street, and Esplanade remains under construction. In practical terms, residents working around Behala, Taratala, New Alipore, and Alipore already benefit from predictable peak-hour rail transit.",
+      ],
+    },
+    {
+      heading: "2. Colleges, schools, and healthcare anchors nearby",
+      paragraphs: [
+        "Tenant enquiries for Joka flats commonly come from families and professionals connected with institutions along the corridor:",
+        "• Higher education and management: IIM Calcutta campus at Diamond Harbour Road, Joka.",
+        "• Healthcare: ESI-PGIMSR and ESIC Medical College and Hospital at Joka, plus Bharat Sevashram Sangha Hospital nearby.",
+        "• Schools: Vivekananda Mission School and Pailan World School within short driving distance.",
+        "Because families often look ahead of the academic or corporate transfer cycle, keeping a flat clean, painted, and plumbing-tested before peak enquiry months avoids delays between viewings and move-in.",
+      ],
+    },
+    {
+      heading: "3. Gated townships and independent homes in Joka",
+      paragraphs: [
+        "Residential housing in Joka 700104 falls into two distinct categories, each with different day-to-day management requirements:",
+        "• Large gated societies (such as Godrej Se7en, DTC Southern Heights, and PS The 102): Society committees regulate gate passes, vendor entry, move-in NOCs, service-lift booking, and monthly maintenance dues. Owners living away need local representation that keeps society dues clear and follows office checklists.",
+        "• Independent houses and standalone floors (such as Diamond Park and nearby lanes): These require individual attention to terrace drainage, external walls, municipal tax records, and trusted key custody since there is no central estate office.",
+      ],
+    },
+    {
+      heading: "4. Keeping a Joka flat ready whether occupied or vacant",
+      paragraphs: [
+        "High South Kolkata humidity during the June to September monsoon puts closed apartments at risk of bathroom trap odours, balcony waterlogging, and wall damp. A regular fortnightly or monthly inspection keeps utility lines functional and catches leaks early.",
+        "If you plan to keep your home closed or occupied by parents, explore our [property management service](/property-management). When you decide to let it out, review our [rental management service](/rental-management), see [verified rental flats in Joka](/rentals), or check [what Joka housing societies ask before tenant move-in](/blog/what-joka-housing-societies-ask-before-tenant-move-in).",
+      ],
+    },
+  ],
+};
+
 export const STARTER_ARTICLES: readonly StarterArticle[] = [
   RENTING_OUT,
   MONSOON,
   DISTANT_OWNERS,
   SOCIETY_RULES,
+  JOKA_CORRIDOR_GUIDE,
 ];

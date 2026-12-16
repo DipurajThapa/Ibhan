@@ -22,14 +22,27 @@ export async function generateMetadata({
 }: RentalListingPageProps): Promise<Metadata> {
   const { slug } = await params;
   const listing = rentalListingsRepository.getPublishedBySlug(slug);
-  if (!listing) {
-    return { title: "Rental listing not found | Ibhan Property Management" };
+  if (listing) {
+    return pageMetadata({
+      title: `${listing.configuration} for Rent in ${listing.society}, Joka | Ibhan`,
+      description: `${listing.configuration} ${listing.furnishing.replace("-", " ")} flat in ${listing.locality} at ₹${listing.monthlyRent.toLocaleString("en-IN")}/month. Verified by Ibhan Property Management.`,
+      path: `/rentals/${listing.slug}`,
+    });
   }
-  return pageMetadata({
-    title: `${listing.configuration} for Rent in ${listing.society}, Joka | Ibhan`,
-    description: `${listing.configuration} ${listing.furnishing} flat in ${listing.locality} at ₹${listing.monthlyRent.toLocaleString("en-IN")}/month. Verified by Ibhan Property Management.`,
-    path: `/rentals/${listing.slug}`,
-  });
+  const unavailable = rentalListingsRepository.getUnavailableVerifiedBySlug(slug);
+  if (unavailable) {
+    return pageMetadata({
+      title: `${unavailable.configuration} in ${unavailable.society} (Currently Unavailable) | Ibhan`,
+      description: `This verified ${unavailable.configuration} rental in ${unavailable.locality} is currently ${unavailable.status === "rented" ? "rented" : "reserved"}. Browse available Joka flats or register your requirement.`,
+      path: `/rentals/${unavailable.slug}`,
+      index: false,
+      follow: true,
+    });
+  }
+  return {
+    title: "Rental listing not found | Ibhan Property Management",
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function RentalListingPage({ params }: RentalListingPageProps) {
@@ -39,15 +52,7 @@ export default async function RentalListingPage({ params }: RentalListingPagePro
   if (!listing) {
     // If this was a previously verified flat that is now rented or reserved,
     // show a helpful recovery page with comparable available homes instead of a dead-end 404.
-    const allListings = rentalListingsRepository.listAllAdmin();
-    const unavailable = allListings.find(
-      (item) =>
-        item.slug === slug &&
-        item.verified &&
-        (item.status === "rented" ||
-          String(item.status) === "hold_pending_approval" ||
-          String(item.status) === "reserved")
-    );
+    const unavailable = rentalListingsRepository.getUnavailableVerifiedBySlug(slug);
     if (!unavailable) {
       notFound();
     }
@@ -119,20 +124,55 @@ export default async function RentalListingPage({ params }: RentalListingPagePro
   const schema = {
     "@context": "https://schema.org",
     "@type": "Apartment",
+    "@id": `${SITE_CONFIG.siteUrl}/rentals/${listing.slug}#apartment`,
     name: listing.title,
     description: listing.description,
     url: `${SITE_CONFIG.siteUrl}/rentals/${listing.slug}`,
+    image: listing.photos.map((photo) => new URL(photo.src, SITE_CONFIG.siteUrl).toString()),
+    ...(listing.areaSqft > 0
+      ? {
+          floorSize: {
+            "@type": "QuantitativeValue",
+            value: listing.areaSqft,
+            unitCode: "FTK",
+            unitText: "sq ft",
+          },
+        }
+      : {}),
+    containedInPlace: {
+      "@type": "Residence",
+      name: listing.society,
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: listing.locality,
+        addressRegion: "West Bengal",
+        postalCode: "700104",
+        addressCountry: "IN",
+      },
+    },
     address: {
       "@type": "PostalAddress",
       addressLocality: listing.locality,
       addressRegion: "West Bengal",
+      postalCode: "700104",
       addressCountry: "IN",
     },
+    ...(listing.amenities.length > 0
+      ? {
+          amenityFeature: listing.amenities.map((amenity) => ({
+            "@type": "LocationFeatureSpecification",
+            name: amenity,
+            value: true,
+          })),
+        }
+      : {}),
     offers: {
       "@type": "Offer",
       price: listing.monthlyRent,
       priceCurrency: "INR",
       availability: "https://schema.org/InStock",
+      businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
+      seller: { "@id": `${SITE_CONFIG.siteUrl}/#business` },
     },
   };
 

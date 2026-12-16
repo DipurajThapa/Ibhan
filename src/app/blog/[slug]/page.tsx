@@ -98,6 +98,16 @@ export default async function BlogArticlePage({ params }: BlogArticlePageProps) 
 
           <ArticleBody sections={post.bodySections} />
 
+          <div className="mx-auto mt-10 max-w-[780px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-5 text-sm leading-[1.6] text-[#5C635A]">
+            <p className="font-semibold text-[#262924]">Editorial accountability</p>
+            <p className="mt-1">
+              Reviewed by the Ibhan Property Management Joka Operations Desk. Society checklists,
+              local police verification steps, and tax notes in our guides are general educational
+              information; please confirm individual tax or legal questions with a chartered
+              accountant or advocate.
+            </p>
+          </div>
+
           <div className="mx-auto mt-14 max-w-[780px] space-y-6">
             <section className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
               <h2 className="text-2xl font-semibold text-[#262924]">

@@ -4,7 +4,10 @@ import { PageHero } from "@/components/sections/PageHero";
 import { Section } from "@/components/sections/Section";
 import { rentalListingsRepository } from "@/lib/repositories/rentalListingsRepository";
 import { pageMetadata } from "@/lib/seo/metadata";
+import Link from "next/link";
 import { connection } from "next/server";
+
+const LINK = "font-medium text-[#3D5266] underline underline-offset-4";
 
 export const metadata = pageMetadata({
   title: "Verified Rental Flats in Joka, Kolkata | Ibhan",
@@ -44,6 +47,59 @@ export default async function RentalsPage() {
         }
       >
         <RentalDiscoveryClient listings={listings} />
+      </Section>
+
+      <Section
+        id="joka-rental-guide"
+        title="Renting in Joka: what to know"
+        text="Clear information for tenants moving into gated communities in Joka and commuting along Diamond Harbour Road."
+      >
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
+            <h3 className="text-lg font-semibold text-[#262924]">
+              Purple Line Metro and corridor commute
+            </h3>
+            <p className="mt-2 text-sm leading-[1.65] text-[#5C635A]">
+              The operational Purple Line connects Joka through Thakurpukur,
+              Sakher Bazar, Behala Chowrasta, Behala Bazar, and Taratala to
+              Majerhat rail interchange, alongside Diamond Harbour Road and IIM
+              Calcutta. Read our{" "}
+              <Link href="/blog/joka-metro-corridor-and-gated-societies-guide" className={LINK}>
+                Joka corridor guide
+              </Link>
+              .
+            </p>
+          </div>
+
+          <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
+            <h3 className="text-lg font-semibold text-[#262924]">
+              Upfront rent, deposit and society bills
+            </h3>
+            <p className="mt-2 text-sm leading-[1.65] text-[#5C635A]">
+              Every Ibhan listing separates monthly rent, refundable security
+              deposit, society maintenance charges, and brokerage terms upfront so
+              you know your recurring outlay before booking a viewing.
+            </p>
+          </div>
+
+          <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
+            <h3 className="text-lg font-semibold text-[#262924]">
+              Society NOC and police verification
+            </h3>
+            <p className="mt-2 text-sm leading-[1.65] text-[#5C635A]">
+              Gated societies in Joka require dues clearance, owner authorisation,
+              lift booking, and police tenant verification before move-in. Review{" "}
+              <Link href="/blog/what-joka-housing-societies-ask-before-tenant-move-in" className={LINK}>
+                what Joka societies ask for
+              </Link>{" "}
+              or{" "}
+              <Link href="/rental-management" className={LINK}>
+                let Ibhan manage your flat
+              </Link>
+              .
+            </p>
+          </div>
+        </div>
       </Section>
 
       <EnquirySection

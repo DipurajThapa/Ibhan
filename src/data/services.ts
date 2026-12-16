@@ -31,22 +31,27 @@ export const HOME_FAQS: ServiceFaq[] = [
   {
     question: "I bought a flat in Godrej Se7en, DTC Southern Heights, or PS The 102 and left it closed. Can you manage it?",
     answer:
-      "Yes. We visit on agreed days to air the rooms, run the taps and flushes, look for damp, photograph the electricity meter and deal with the society office.",
+      "Yes. Ibhan Property Management visits your closed flat on agreed days to air the rooms, run taps and flushes, check walls and balcony drains for damp, photograph the electricity meter, and coordinate with your housing society office.",
+  },
+  {
+    question: "Which areas in Joka and South-West Kolkata do you cover?",
+    answer:
+      "Our on-ground field team handles property visits, key custody, and supervised repairs across Joka (700104), including Godrej Se7en, DTC Southern Heights, PS The 102, Diamond Park, and nearby residences. For rental placement, we work with tenants commuting along Diamond Harbour Road and the Joka to Majerhat Purple Line Metro through Thakurpukur, Sakherbazar, Behala, and Taratala.",
   },
   {
     question: "Who pays for repairs and spare parts?",
     answer:
-      "You do, after you approve our written quote. Your monthly fee covers the visits and our time supervising the work. Labour, parts, electricity and society bills are separate.",
+      "You pay only after approving our itemised written quote. Your monthly management fee covers scheduled visits and on-site supervision while technicians work. Technician labour, spare parts, electricity bills, and society charges are separate.",
   },
   {
     question: "How do you verify tenants before handover?",
     answer:
-      "We collect photo ID and proof of work or study, and prepare the police and society forms. You see each interested tenant's details and make the final choice.",
+      "We collect government photo ID and proof of work or study for every adult occupant, prepare society move-in forms, and assist with local police tenant verification. You review the shortlisted applicant details and make the final choice.",
   },
   {
     question: "How do current residents log repair requests?",
     answer:
-      "We give each tenant a login for the Resident Portal. They report the problem there, add a photo and see when someone is coming.",
+      "Each active resident receives access to the Ibhan Resident Portal. They can submit a repair request with photos, track coordinator assignment, and see scheduled visit updates in one place.",
   },
 ];
 
@@ -256,7 +261,12 @@ export const SERVICES_DATA: Record<
       {
         question: "How do tenants request repairs during the lease?",
         answer:
-          "Tenants report problems in the Resident Portal or on WhatsApp. We check whether it is the tenant's job or yours, and ask you before any paid work starts.",
+          "Tenants report problems in the Resident Portal or on WhatsApp. We inspect the fault, confirm whether it falls under owner or tenant responsibility under the agreement, and ask for your approval on a written quote before any paid work starts.",
+      },
+      {
+        question: "Do you use an 11-month Leave and License or a registered residential lease?",
+        answer:
+          "Most residential flat rentals in Joka start with a structured 11-month Leave and License agreement covering rent, refundable deposit, notice period, society rules, and maintenance responsibilities. If you and your tenant prefer a longer multi-year registered lease in West Bengal, we coordinate document preparation and advise having an advocate review registration stamp duty requirements.",
       },
     ],
   },

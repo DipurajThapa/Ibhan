@@ -4,7 +4,14 @@
 // Follows every page in the sitemap and every link on those pages. Exits 1 on any problem.
 const base = new URL(process.argv[2] ?? "http://localhost:3000");
 const CRAWLER = { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" };
-const PRIVATE_PAGES = ["/admin", "/tenant-support", "/newsletter/unsubscribe"];
+const PRIVATE_PAGES = [
+  "/admin",
+  "/agent",
+  "/owner",
+  "/tenant-support",
+  "/appointments/manage",
+  "/newsletter/unsubscribe",
+];
 const TITLE_MAX = 75;
 const DESCRIPTION = { min: 70, max: 165 };
 // Compressed script weight of one page. Raise it only for a feature worth the wait.
@@ -57,6 +64,9 @@ function checkBody(page, html) {
       report(page, "structured data is not valid JSON");
     }
   }
+  if (html.includes("\u2014")) {
+    report(page, "contains disallowed em dash");
+  }
   const ids = new Set(all(html, /\bid="([^"]+)"/g));
   for (const href of all(html, /<a\b[^>]*\bhref="(\/[^"]*|#[^"]*)"/g)) {
     const [path, hash] = href.replace(/&amp;/g, "&").split("#");
@@ -100,8 +110,13 @@ for (const [path, page] of linksToCheck) {
   if (status !== 200) report(page, `link to ${path} answers ${status}`);
 }
 for (const page of PRIVATE_PAGES) {
-  const html = await (await load(page)).text();
+  const res = await load(page);
+  const html = await res.text();
+  const xRobots = res.headers.get("x-robots-tag") || "";
+  const refPolicy = res.headers.get("referrer-policy") || "";
   if (!/<meta name="robots" content="noindex/.test(html)) report(page, "private page is open to search engines");
+  if (!/noindex/i.test(xRobots)) report(page, `missing X-Robots-Tag noindex header (${xRobots || "none"})`);
+  if (refPolicy !== "no-referrer") report(page, `expected Referrer-Policy: no-referrer, got "${refPolicy}"`);
   if (pages.includes(page)) report(page, "private page is in the sitemap");
 }
 for (const missing of ["/no-such-page", "/blog/no-such-article"]) {

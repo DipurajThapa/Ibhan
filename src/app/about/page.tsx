@@ -5,6 +5,7 @@ import { MEDIA_ASSETS } from "@/config/media";
 import { COVERAGE_ZONES, RESPONSIBILITIES_COMPARISON } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { MapPin } from "lucide-react";
+import Link from "next/link";
 
 const LOCAL_FACTS = [
   { label: "Coverage", value: "Joka & Diamond Park" },
@@ -39,9 +40,33 @@ export default function AboutPage() {
               moves out or the society sends a notice.
             </p>
             <p>
-              We keep to Godrej Se7en, DTC Southern Heights, PS The 102, Diamond
-              Park and nearby homes. That keeps travel short, so we can visit on
-              the agreed day and stay while a repair is done.
+              We keep daily field operations centred on Joka (700104), covering
+              Godrej Se7en, DTC Southern Heights, PS The 102, Diamond Park, and
+              nearby homes. Keeping travel short lets us inspect on the agreed
+              day and stay on site while a repair is completed, while helping
+              tenants who commute along the Joka to Majerhat Metro line toward
+              Behala, Taratala, New Alipore, and Tollygunge. Explore{" "}
+              <Link
+                href="/property-management"
+                className="font-medium text-[#3D5266] underline underline-offset-4"
+              >
+                property care
+              </Link>
+              ,{" "}
+              <Link
+                href="/rental-management"
+                className="font-medium text-[#3D5266] underline underline-offset-4"
+              >
+                rental management
+              </Link>
+              , or{" "}
+              <Link
+                href="/rentals"
+                className="font-medium text-[#3D5266] underline underline-offset-4"
+              >
+                verified Joka rentals
+              </Link>
+              .
             </p>
             <dl className="grid gap-4 border-t border-[#DDD9D0] pt-5 sm:grid-cols-3">
               {LOCAL_FACTS.map((fact) => (

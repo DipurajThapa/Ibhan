@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en-IN" className="h-full">
       <body className="flex min-h-full flex-col bg-[#F5F3EE] text-[#1E211D]">
         <a
           href="#main-content"

@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { MEDIA_ASSETS } from "@/config/media";
 import { SERVICES_DATA } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
-import { serviceSchema } from "@/lib/seo/structuredData";
+import { faqSchema, serviceSchema } from "@/lib/seo/structuredData";
 import Link from "next/link";
 
 const service = SERVICES_DATA["rental-management"];
@@ -121,6 +121,7 @@ export default function RentalManagementPage() {
       </Section>
 
       <FaqAccordion faqs={service.faqs} tone="white" />
+      <JsonLd data={faqSchema(service.faqs, PATH)} />
 
       <EnquirySection
         title="Ask about renting out your flat"
