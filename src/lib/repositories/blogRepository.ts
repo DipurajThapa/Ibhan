@@ -7,6 +7,8 @@ import type {
 } from "@/lib/blog/types";
 import { getDb } from "@/lib/db/client";
 
+const WORDS_PER_MINUTE = 200;
+
 function slugifyTitle(input: string): string {
   const base = input
     .toLowerCase()
@@ -30,8 +32,7 @@ function estimateReadTime(
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
-  const mins = Math.max(2, Math.round(words / 180));
-  return `${mins} min read`;
+  return `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min read`;
 }
 
 function parseSections(raw: unknown): BlogPostSection[] {
@@ -58,7 +59,7 @@ function mapSummary(row: Record<string, unknown>): BlogPostSummary {
     title: String(row.title),
     summary: String(row.summary),
     category: String(row.category),
-    readTime: String(row.read_time),
+    readTime: estimateReadTime(String(row.summary), parseSections(row.body_json)),
     publishedAt: String(row.published_at),
     featured: Boolean(row.featured),
     status: (String(row.status) === "draft" ? "draft" : "published") as BlogPostStatus,
@@ -136,8 +137,8 @@ export const blogRepository = {
     const rows = db
       .prepare(
         `
-        SELECT id, slug, title, summary, category, read_time, published_at,
-               featured, status, cover_image, cover_alt, author_name, updated_at
+        SELECT id, slug, title, summary, category, published_at,
+               featured, status, cover_image, cover_alt, author_name, body_json, updated_at
         FROM blog_posts
         WHERE ${conditions.join(" AND ")}
         ORDER BY featured DESC, published_at DESC, id DESC
@@ -149,12 +150,31 @@ export const blogRepository = {
     return rows.map(mapSummary);
   },
 
+  /** Each article's distinct words, small enough to search in the browser. */
+  searchWordsByPost(): Record<number, string> {
+    const rows = getDb()
+      .prepare(
+        "SELECT id, title, summary, category, body_json FROM blog_posts WHERE status = 'published'"
+      )
+      .all();
+    return Object.fromEntries(
+      rows.map((row) => {
+        const body = parseSections(row.body_json)
+          .flatMap((section) => [section.heading, ...section.paragraphs])
+          .join(" ");
+        const text = `${row.title} ${row.summary} ${row.category} ${body}`;
+        const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+        return [Number(row.id), [...new Set(words)].join(" ")];
+      })
+    );
+  },
+
   getPublishedPostBySlug(slug: string): BlogPostDetail | null {
     const db = getDb();
     const row = db
       .prepare(
         `
-        SELECT id, slug, title, summary, category, read_time, published_at,
+        SELECT id, slug, title, summary, category, published_at,
                featured, status, cover_image, cover_alt, author_name,
                body_json, created_at, updated_at
         FROM blog_posts
@@ -171,8 +191,8 @@ export const blogRepository = {
     const rows = db
       .prepare(
         `
-        SELECT id, slug, title, summary, category, read_time, published_at,
-               featured, status, cover_image, cover_alt, author_name, updated_at
+        SELECT id, slug, title, summary, category, published_at,
+               featured, status, cover_image, cover_alt, author_name, body_json, updated_at
         FROM blog_posts
         WHERE status = 'published' AND slug != ?
         ORDER BY featured DESC, published_at DESC, id DESC
@@ -188,7 +208,7 @@ export const blogRepository = {
     const rows = db
       .prepare(
         `
-        SELECT id, slug, title, summary, category, read_time, published_at,
+        SELECT id, slug, title, summary, category, published_at,
                featured, status, cover_image, cover_alt, author_name,
                body_json, created_at, updated_at
         FROM blog_posts
@@ -204,7 +224,7 @@ export const blogRepository = {
     const row = db
       .prepare(
         `
-        SELECT id, slug, title, summary, category, read_time, published_at,
+        SELECT id, slug, title, summary, category, published_at,
                featured, status, cover_image, cover_alt, author_name,
                body_json, created_at, updated_at
         FROM blog_posts
@@ -227,8 +247,6 @@ export const blogRepository = {
       .filter((s) => s.heading || s.paragraphs.length > 0);
 
     const slug = ensureUniqueSlug(input.slug?.trim() || input.title);
-    const readTime =
-      input.readTime?.trim() || estimateReadTime(input.summary, cleanSections);
     const status: BlogPostStatus = input.status === "draft" ? "draft" : "published";
     const publishedAt = input.publishedAt?.trim() || now;
 
@@ -247,13 +265,13 @@ export const blogRepository = {
         input.title.trim(),
         input.summary.trim(),
         input.category.trim(),
-        readTime,
+        "",
         publishedAt,
         input.featured ? 1 : 0,
         status,
         input.coverImage.trim(),
         input.coverAlt?.trim() || input.title.trim(),
-        input.authorName?.trim() || "Ibhan Joka Operations Team",
+        input.authorName?.trim() || "Ibhan Property Management",
         JSON.stringify(cleanSections),
         now,
         now
@@ -297,6 +315,12 @@ export const blogRepository = {
         ? patch.status
         : existing.status;
 
+    // A draft carries its creation date until the day it first goes public.
+    const firstPublish =
+      existing.status === "draft" &&
+      nextStatus === "published" &&
+      existing.publishedAt === existing.createdAt;
+
     db.prepare(
       `
       UPDATE blog_posts SET
@@ -304,7 +328,6 @@ export const blogRepository = {
         title = ?,
         summary = ?,
         category = ?,
-        read_time = ?,
         published_at = ?,
         featured = ?,
         status = ?,
@@ -320,8 +343,7 @@ export const blogRepository = {
       nextTitle,
       nextSummary,
       patch.category?.trim() || existing.category,
-      patch.readTime?.trim() || estimateReadTime(nextSummary, nextSections),
-      patch.publishedAt?.trim() || existing.publishedAt,
+      patch.publishedAt?.trim() || (firstPublish ? now : existing.publishedAt),
       patch.featured !== undefined ? (patch.featured ? 1 : 0) : existing.featured ? 1 : 0,
       nextStatus,
       patch.coverImage?.trim() || existing.coverImage,

@@ -1,4 +1,10 @@
-import { checkRateLimit } from "@/lib/api/rateLimit";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  clientAddress,
+  consumeRateLimit,
+} from "@/lib/api/rateLimit";
+import { readJson } from "@/lib/api/readJson";
 import {
   applySessionCookie,
   authenticateCredentials,
@@ -6,20 +12,27 @@ import {
 } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 
+const MAX_ATTEMPTS_PER_VISITOR = 10;
+const MAX_ATTEMPTS_PER_ACCOUNT = 50;
+
+function tooManyAttempts(retryAfterSeconds: number) {
+  return NextResponse.json(
+    {
+      ok: false,
+      error: "Too many sign-in attempts. Please wait a few minutes.",
+    },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+  );
+}
+
 export async function POST(request: Request) {
   const rate = checkRateLimit(request, "auth-login", 20);
   if (!rate.allowed) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "Too many sign-in attempts. Please wait a few minutes.",
-      },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
-    );
+    return tooManyAttempts(rate.retryAfterSeconds);
   }
 
   try {
-    const body = (await request.json()) as {
+    const body = (await readJson(request)) as {
       email?: string;
       password?: string;
     };
@@ -34,6 +47,19 @@ export async function POST(request: Request) {
       );
     }
 
+    // A stranger's wrong guesses must not lock the owner out, so the strict limit
+    // is per visitor. The looser one slows guessing spread over many addresses.
+    const accountKey = `auth-account:${email.toLowerCase().slice(0, 254)}`;
+    const visitorKey = `${accountKey}:${clientAddress(request)}`;
+    const visitorRate = consumeRateLimit(visitorKey, MAX_ATTEMPTS_PER_VISITOR);
+    if (!visitorRate.allowed) {
+      return tooManyAttempts(visitorRate.retryAfterSeconds);
+    }
+    const accountRate = consumeRateLimit(accountKey, MAX_ATTEMPTS_PER_ACCOUNT);
+    if (!accountRate.allowed) {
+      return tooManyAttempts(accountRate.retryAfterSeconds);
+    }
+
     const user = authenticateCredentials(email, password);
     if (!user) {
       return NextResponse.json(
@@ -45,6 +71,8 @@ export async function POST(request: Request) {
       );
     }
 
+    clearRateLimit(visitorKey);
+    clearRateLimit(accountKey);
     const { sessionId } = createSession(user.id);
     const response = NextResponse.json({ ok: true, user }, { status: 200 });
     applySessionCookie(response, sessionId, request);

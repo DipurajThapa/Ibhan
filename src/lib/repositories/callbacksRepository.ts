@@ -1,6 +1,7 @@
 import { generateReferenceId } from "@/lib/api/validation";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
 import { getDb } from "@/lib/db/client";
+import { mirrorToWebhook } from "@/lib/submissions/webhook";
 
 export interface CallbackRequestPayload {
   fullName: string;
@@ -42,32 +43,16 @@ export const callbacksRepository = {
       receivedAt
     );
 
-    const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL?.trim();
-    const webhookSecret = process.env.SUBMISSION_WEBHOOK_SECRET?.trim() || "";
-    if (webhookUrl) {
-      try {
-        const res = await fetch(webhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            secret: webhookSecret,
-            kind: "callback_request",
-            referenceId,
-            receivedAt,
-            payload,
-          }),
-          cache: "no-store",
-          signal: AbortSignal.timeout(5000),
-        });
-        if (res.ok) {
-          db.prepare(
+    mirrorToWebhook(
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+      { kind: "callback_request", referenceId, receivedAt, payload },
+      () =>
+        db
+          .prepare(
             "UPDATE callback_requests SET sheets_synced = 1 WHERE reference_id = ?"
-          ).run(referenceId);
-        }
-      } catch (err) {
-        console.warn(`Callback webhook skipped for ${referenceId}:`, err);
-      }
-    }
+          )
+          .run(referenceId)
+    );
 
     await captureAndAutomateLead(
       {

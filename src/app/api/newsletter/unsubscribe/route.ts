@@ -1,31 +1,27 @@
+import { checkRateLimit } from "@/lib/api/rateLimit";
+import { readJson } from "@/lib/api/readJson";
 import { isValidEmail } from "@/lib/api/validation";
 import { newsletterRepository } from "@/lib/repositories/newsletterRepository";
 import { NextResponse } from "next/server";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const token = searchParams.get("token")?.trim();
-
-  if (!token) {
+export async function POST(request: Request) {
+  const rate = checkRateLimit(request, "unsubscribe");
+  if (!rate.allowed) {
     return NextResponse.json(
-      { ok: false, error: "An unsubscribe token is required." },
-      { status: 400 }
+      { ok: false, error: "Too many requests right now. Please try again in a few minutes." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
     );
   }
 
-  const result = newsletterRepository.unsubscribeByToken(token);
-  return NextResponse.json(result, { status: result.ok ? 200 : 404 });
-}
-
-export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
+    const body = (await readJson(request)) as {
       token?: string;
       email?: string;
     };
 
-    if (body.token && body.token.trim().length > 0) {
-      const result = newsletterRepository.unsubscribeByToken(body.token);
+    const token = String(body.token || "").trim();
+    if (token) {
+      const result = newsletterRepository.unsubscribeByToken(token);
       return NextResponse.json(result, { status: result.ok ? 200 : 404 });
     }
 

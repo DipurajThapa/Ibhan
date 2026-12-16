@@ -22,7 +22,7 @@ export function ConsultationBand({
 
   return (
     <section className="bg-[#3D5266] py-16 text-[#F5F3EE] sm:py-20">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div>
             <h2 className="type-section text-[#F5F3EE]">{heading}</h2>
@@ -38,9 +38,9 @@ export function ConsultationBand({
             />
             <Link
               href={contactHref}
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[#F5F3EE]/60 px-5 py-2.5 text-base font-medium text-[#F5F3EE] transition-colors duration-150 hover:bg-[#F5F3EE]/10"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#F5F3EE]/60 px-5 py-2.5 text-base font-medium text-[#F5F3EE] transition-colors duration-150 hover:bg-[#F5F3EE]/10"
             >
-              Send a property brief
+              Tell us about your home
             </Link>
           </div>
         </div>

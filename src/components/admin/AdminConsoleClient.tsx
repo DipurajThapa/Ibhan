@@ -1,6 +1,8 @@
 "use client";
 
 import { LeadPipelineTab } from "@/components/admin/LeadPipelineTab";
+import { ResidentAccountRow } from "@/components/admin/ResidentAccountRow";
+import { SUMMARY_MAX, SUMMARY_MIN, TITLE_MAX } from "@/lib/blog/publishRules";
 import { BLOG_COVER_LIBRARY } from "@/config/media";
 import type { AuthUser } from "@/lib/auth/session";
 import {
@@ -56,16 +58,27 @@ interface AdminConsoleClientProps {
   admin: AuthUser;
 }
 
+const PREVIEWABLE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 const EMPTY_SECTION: EditorSection = {
   heading: "",
   bodyText: "",
 };
+
+const REFRESH_INTERVAL_MS = 60_000;
+
+function withoutKey<T>(drafts: Record<number, T>, id: number): Record<number, T> {
+  const next = { ...drafts };
+  delete next[id];
+  return next;
+}
 
 function formatDate(iso: string): string {
   if (!iso) return "—";
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return parsed.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -91,7 +104,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
   const [residents, setResidents] = useState<AdminResidentAccount[]>([]);
   const [posts, setPosts] = useState<BlogPostDetail[]>([]);
 
-  // CRM drafts keyed by id
+  // Unsaved staff edits keyed by id; rows without one show the saved values
   const [crmView, setCrmView] = useState<"enquiries" | "callbacks">("enquiries");
   const [enquiryFilter, setEnquiryFilter] = useState("all");
   const [enquiryDrafts, setEnquiryDrafts] = useState<
@@ -122,10 +135,10 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
   const [postSlug, setPostSlug] = useState("");
   const [postCategory, setPostCategory] = useState<string>(BLOG_CATEGORIES[0]);
   const [postSummary, setPostSummary] = useState("");
-  const [postAuthor, setPostAuthor] = useState("Ibhan Joka Operations Team");
+  const [postAuthor, setPostAuthor] = useState("Ibhan Property Management");
   const [postCover, setPostCover] = useState<string>(BLOG_COVER_LIBRARY[0].src);
   const [postCoverAlt, setPostCoverAlt] = useState<string>(
-    BLOG_COVER_LIBRARY[0].label
+    BLOG_COVER_LIBRARY[0].alt
   );
   const [postStatus, setPostStatus] = useState<BlogPostStatus>("published");
   const [postFeatured, setPostFeatured] = useState(false);
@@ -157,34 +170,6 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       setResidents(payload.res.residents);
       setPosts(payload.ps.posts);
 
-      setEnquiryDrafts(
-        Object.fromEntries(
-          payload.enq.enquiries.map((item) => [
-            item.id,
-            { status: item.status, staffNotes: item.staffNotes },
-          ])
-        )
-      );
-      setCallbackDrafts(
-        Object.fromEntries(
-          payload.cb.callbacks.map((item) => [
-            item.id,
-            { status: item.status, staffNotes: item.staffNotes },
-          ])
-        )
-      );
-      setRepairDrafts(
-        Object.fromEntries(
-          payload.rep.requests.map((item) => [
-            item.id,
-            {
-              status: item.status,
-              assignedTo: item.assignedTo,
-              staffNotes: item.staffNotes,
-            },
-          ])
-        )
-      );
     },
     []
   );
@@ -270,8 +255,17 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
         );
         setLoading(false);
       });
+    // New enquiries appear on their own; a failed refresh just waits for the next.
+    const refresh = window.setInterval(() => {
+      fetchAllWorkspaceData()
+        .then((payload) => {
+          if (active) applyLoadedPayload(payload);
+        })
+        .catch(() => undefined);
+    }, REFRESH_INTERVAL_MS);
     return () => {
       active = false;
+      window.clearInterval(refresh);
     };
   }, [applyLoadedPayload, fetchAllWorkspaceData]);
 
@@ -286,9 +280,9 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setPostSlug("");
     setPostCategory(BLOG_CATEGORIES[0]);
     setPostSummary("");
-    setPostAuthor("Ibhan Joka Operations Team");
+    setPostAuthor("Ibhan Property Management");
     setPostCover(BLOG_COVER_LIBRARY[0].src);
-    setPostCoverAlt(BLOG_COVER_LIBRARY[0].label);
+    setPostCoverAlt(BLOG_COVER_LIBRARY[0].alt);
     setPostStatus("published");
     setPostFeatured(false);
     setPostSections([{ heading: "Key points for homeowners", bodyText: "" }]);
@@ -355,7 +349,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
           category: postCategory,
           authorName: postAuthor,
           coverImage: postCover,
-          coverAlt: postCoverAlt || postTitle,
+          coverAlt: postCoverAlt,
           status: postStatus,
           featured: postFeatured,
           bodySections,
@@ -384,40 +378,74 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     }
   }
 
-  async function handleTogglePublish(post: BlogPostDetail) {
+  async function changePost(
+    post: BlogPostDetail,
+    init: RequestInit,
+    success: string
+  ): Promise<boolean> {
     setError(null);
     setNotice(null);
-    const nextStatus: BlogPostStatus =
-      post.status === "published" ? "draft" : "published";
-    const res = await fetch(`/api/admin/posts/${post.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      setNotice(`"${post.title}" moved to ${nextStatus}.`);
+    try {
+      const res = await fetch(`/api/admin/posts/${post.id}`, init);
+      if (res.status === 401) {
+        throw new Error(
+          "Your sign-in has expired, so nothing was changed. Reload the page and sign in again."
+        );
+      }
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || "The article could not be changed.");
+      }
+      setNotice(success);
       await loadWorkspaceData();
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "The article could not be changed."
+      );
+      return false;
     }
   }
 
+  async function handleTogglePublish(post: BlogPostDetail) {
+    const nextStatus: BlogPostStatus =
+      post.status === "published" ? "draft" : "published";
+    await changePost(
+      post,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      },
+      `"${post.title}" moved to ${nextStatus}.`
+    );
+  }
+
   async function handleDeletePost(post: BlogPostDetail) {
-    setError(null);
-    setNotice(null);
-    const res = await fetch(`/api/admin/posts/${post.id}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setNotice(`Removed article "${post.title}".`);
-      if (editingPostId === post.id) {
-        setEditorOpen(false);
-      }
-      await loadWorkspaceData();
+    if (
+      !window.confirm(
+        `Delete "${post.title}" for good? This cannot be undone. To hide it instead, choose Unpublish.`
+      )
+    ) {
+      return;
+    }
+    const removed = await changePost(
+      post,
+      { method: "DELETE" },
+      `Removed article "${post.title}".`
+    );
+    if (removed && editingPostId === post.id) {
+      setEditorOpen(false);
     }
   }
 
   async function saveEnquiryRow(id: number) {
     const draft = enquiryDrafts[id];
-    if (!draft) return;
+    if (!draft) {
+      setError(null);
+      setNotice("No changes to save.");
+      return;
+    }
     setSavingRowKey(`enq-${id}`);
     setError(null);
     setNotice(null);
@@ -430,6 +458,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       if (!res.ok) throw new Error("Failed to update owner enquiry.");
       setNotice("Owner enquiry CRM status saved.");
       await loadWorkspaceData();
+      setEnquiryDrafts((prev) => withoutKey(prev, id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
@@ -439,7 +468,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
   async function saveCallbackRow(id: number) {
     const draft = callbackDrafts[id];
-    if (!draft) return;
+    if (!draft) {
+      setError(null);
+      setNotice("No changes to save.");
+      return;
+    }
     setSavingRowKey(`cb-${id}`);
     setError(null);
     setNotice(null);
@@ -452,6 +485,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       if (!res.ok) throw new Error("Failed to update callback request.");
       setNotice("Callback request updated.");
       await loadWorkspaceData();
+      setCallbackDrafts((prev) => withoutKey(prev, id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
@@ -461,7 +495,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
   async function saveRepairRow(id: number) {
     const draft = repairDrafts[id];
-    if (!draft) return;
+    if (!draft) {
+      setError(null);
+      setNotice("No changes to save.");
+      return;
+    }
     setSavingRowKey(`rep-${id}`);
     setError(null);
     setNotice(null);
@@ -474,6 +512,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       if (!res.ok) throw new Error("Failed to update repair request.");
       setNotice("Resident repair status synced with Resident Portal.");
       await loadWorkspaceData();
+      setRepairDrafts((prev) => withoutKey(prev, id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
@@ -951,6 +990,26 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         <p className="mt-1 text-xs text-[#52564F]">
                           Phone: {req.phone} · Preferred window: {req.preferredWindow}
                         </p>
+                        {req.attachmentName && (
+                          <a
+                            href={`/api/admin/crm/tenant-requests/${req.id}/photo`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 inline-flex items-center gap-3 rounded-[8px] border border-[#D8D3C7] p-2 pr-4 text-sm font-medium text-[#262924] hover:bg-[#EAE6DD]"
+                          >
+                            {PREVIEWABLE_MIMES.has(req.attachmentMime) && (
+                              // Staff-only file behind sign-in, so the image optimizer cannot fetch it.
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/admin/crm/tenant-requests/${req.id}/photo`}
+                                alt={`Repair photo for ${req.referenceId}`}
+                                loading="lazy"
+                                className="h-20 w-20 rounded-[6px] object-cover"
+                              />
+                            )}
+                            <span className="break-all">Open {req.attachmentName}</span>
+                          </a>
+                        )}
 
                         <div className="mt-4 grid gap-3 border-t border-[#EAE6DD] pt-4 sm:grid-cols-4">
                           <select
@@ -1091,17 +1150,17 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
                 <div className="rounded-[12px] border border-[#D8D3C7] bg-[#FFFFFF] p-6">
                   <h3 className="text-base font-semibold text-[#262924]">
-                    Active Joka Resident Logins ({residents.length})
+                    Joka Resident Logins ({residents.length})
                   </h3>
                   <ul className="mt-3 divide-y divide-[#EAE6DD] text-sm">
                     {residents.map((res) => (
-                      <li key={res.id} className="py-2.5">
-                        <p className="font-semibold text-[#262924]">{res.fullName}</p>
-                        <p className="text-xs text-[#52564F]">
-                          {res.propertyReference}
-                        </p>
-                        <p className="text-xs text-[#5B7186]">{res.email}</p>
-                      </li>
+                      <ResidentAccountRow
+                        key={res.id}
+                        resident={res}
+                        onChanged={loadWorkspaceData}
+                        onNotice={setNotice}
+                        onError={setError}
+                      />
                     ))}
                   </ul>
                 </div>
@@ -1201,12 +1260,13 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
-                        Headline
+                      <label htmlFor="postTitle" className="block text-sm font-semibold text-[#262924]">
+                        Headline ({postTitle.length} of {TITLE_MAX} characters)
                       </label>
                       <input
                         type="text"
                         required
+                        id="postTitle"
                         name="postTitle"
                         value={postTitle}
                         onChange={(e) => setPostTitle(e.target.value)}
@@ -1215,11 +1275,12 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
-                        URL Slug (optional — auto-generated if blank)
+                      <label htmlFor="postSlug" className="block text-sm font-semibold text-[#262924]">
+                        Web address ending (optional, made from the headline if blank)
                       </label>
                       <input
                         type="text"
+                        id="postSlug"
                         name="postSlug"
                         value={postSlug}
                         onChange={(e) => setPostSlug(e.target.value)}
@@ -1231,10 +1292,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
+                      <label htmlFor="postCategory" className="block text-sm font-semibold text-[#262924]">
                         Category
                       </label>
                       <select
+                        id="postCategory"
                         name="postCategory"
                         value={postCategory}
                         onChange={(e) => setPostCategory(e.target.value)}
@@ -1248,10 +1310,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
+                      <label htmlFor="postStatus" className="block text-sm font-semibold text-[#262924]">
                         Publication Status
                       </label>
                       <select
+                        id="postStatus"
                         name="postStatus"
                         value={postStatus}
                         onChange={(e) =>
@@ -1264,11 +1327,12 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
+                      <label htmlFor="postAuthor" className="block text-sm font-semibold text-[#262924]">
                         Author attribution
                       </label>
                       <input
                         type="text"
+                        id="postAuthor"
                         name="postAuthor"
                         value={postAuthor}
                         onChange={(e) => setPostAuthor(e.target.value)}
@@ -1278,13 +1342,14 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-[#262924]">
-                      Editorial Summary
+                    <label htmlFor="postSummary" className="block text-sm font-semibold text-[#262924]">
+                      Summary shown in search results ({postSummary.length} characters, aim for {SUMMARY_MIN} to {SUMMARY_MAX})
                     </label>
                     <textarea
                       required
                       rows={2}
-                      name="postSummary"
+                      id="postSummary"
+                        name="postSummary"
                       value={postSummary}
                       onChange={(e) => setPostSummary(e.target.value)}
                       placeholder="Concise two-sentence summary for the blog index and metadata."
@@ -1294,10 +1359,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-sm font-semibold text-[#262924]">
+                      <label htmlFor="postCover" className="block text-sm font-semibold text-[#262924]">
                         Cover Photograph
                       </label>
                       <select
+                        id="postCover"
                         name="postCover"
                         value={postCover}
                         onChange={(e) => {
@@ -1305,7 +1371,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                             (img) => img.src === e.target.value
                           );
                           setPostCover(e.target.value);
-                          if (found) setPostCoverAlt(found.label);
+                          if (found) setPostCoverAlt(found.alt);
                         }}
                         className="mt-1 min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm"
                       >
@@ -1320,7 +1386,8 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         name="postCoverAlt"
                         value={postCoverAlt}
                         onChange={(e) => setPostCoverAlt(e.target.value)}
-                        placeholder="Cover image alt text"
+                        aria-label="Describe the cover photo"
+                        placeholder="Describe the photo for people who cannot see it"
                         className="mt-2 min-h-[40px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-xs"
                       />
                     </div>
@@ -1345,7 +1412,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                   <div className="space-y-4 border-t border-[#EAE6DD] pt-4">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-[#262924]">
-                        Article Sections (separate paragraphs with a blank line)
+                        Article sections. Leave a blank line between paragraphs, start list items with • and write links as [words](/contact).
                       </p>
                       <button
                         type="button"
@@ -1366,7 +1433,8 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
-                            required
+                            required={idx > 0}
+                            aria-label={`Section ${idx + 1} heading`}
                             name={`sectionHeading-${idx}`}
                             value={sec.heading}
                             onChange={(e) =>
@@ -1378,7 +1446,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                                 )
                               )
                             }
-                            placeholder={`Section ${idx + 1} heading`}
+                            placeholder={idx > 0 ? `Section ${idx + 1} heading` : "Opening section heading (optional)"}
                             className="min-h-[38px] flex-1 rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm font-medium"
                           />
                           {postSections.length > 1 && (
@@ -1398,6 +1466,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         <textarea
                           required
                           rows={4}
+                          aria-label={`Section ${idx + 1} text`}
                           name={`sectionBody-${idx}`}
                           value={sec.bodyText}
                           onChange={(e) =>

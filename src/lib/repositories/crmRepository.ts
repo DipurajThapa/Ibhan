@@ -1,4 +1,7 @@
 import { hashPassword } from "@/lib/auth/password";
+import { stageForFormStatus, type LeadFormTable } from "@/lib/crm/statusSync";
+import type { LeadStage } from "@/lib/crm/types";
+import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
 import { getDb } from "@/lib/db/client";
 
 export interface AdminOverviewStats {
@@ -65,6 +68,8 @@ export interface AdminTenantRequest {
   status: string;
   assignedTo: string;
   staffNotes: string;
+  attachmentName: string;
+  attachmentMime: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -88,6 +93,46 @@ export interface AdminResidentAccount {
   propertyReference: string;
   active: boolean;
   createdAt: string;
+}
+
+/** Saves a form's status and note, and carries real changes over to its pipeline lead. */
+function updateFormRecord(
+  table: LeadFormTable,
+  id: number,
+  patch: { status?: string; staffNotes?: string },
+  actorEmail: string
+): boolean {
+  const db = getDb();
+  const existing = db
+    .prepare(`SELECT reference_id, status, staff_notes FROM ${table} WHERE id = ?`)
+    .get(id);
+  if (!existing) return false;
+
+  const oldStatus = String(existing.status);
+  const oldNotes = String(existing.staff_notes || "");
+  const status = patch.status?.trim() || oldStatus;
+  const staffNotes = patch.staffNotes?.trim() ?? oldNotes;
+  db.prepare(
+    `UPDATE ${table} SET status = ?, staff_notes = ?, updated_at = ? WHERE id = ?`
+  ).run(status, staffNotes, new Date().toISOString(), id);
+
+  const lead = db
+    .prepare("SELECT id, stage FROM crm_leads WHERE reference_id = ?")
+    .get(String(existing.reference_id));
+  if (lead && (status !== oldStatus || staffNotes !== oldNotes)) {
+    crmWorkflowRepo.updateLeadWithAutomation(
+      Number(lead.id),
+      {
+        stage:
+          status !== oldStatus
+            ? stageForFormStatus(table, status, String(lead.stage) as LeadStage)
+            : undefined,
+        staffNotes: staffNotes !== oldNotes ? staffNotes : undefined,
+      },
+      actorEmail
+    );
+  }
+  return true;
 }
 
 export const crmRepository = {
@@ -170,30 +215,11 @@ export const crmRepository = {
 
   updateOwnerEnquiry(
     id: number,
-    patch: { status?: string; staffNotes?: string }
+    patch: { status?: string; staffNotes?: string },
+    actorEmail: string
   ): AdminOwnerEnquiry | null {
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id, status, staff_notes FROM owner_enquiries WHERE id = ? LIMIT 1")
-      .get(id);
-    if (!existing) return null;
-
-    const now = new Date().toISOString();
-    db.prepare(
-      `
-      UPDATE owner_enquiries
-      SET status = ?, staff_notes = ?, updated_at = ?
-      WHERE id = ?
-    `
-    ).run(
-      patch.status?.trim() || String(existing.status),
-      patch.staffNotes !== undefined ? patch.staffNotes.trim() : String(existing.staff_notes || ""),
-      now,
-      id
-    );
-
-    const rows = this.listOwnerEnquiries();
-    return rows.find((item) => item.id === id) || null;
+    if (!updateFormRecord("owner_enquiries", id, patch, actorEmail)) return null;
+    return this.listOwnerEnquiries().find((item) => item.id === id) || null;
   },
 
   listCallbacks(status?: string): AdminCallbackRequest[] {
@@ -228,30 +254,11 @@ export const crmRepository = {
 
   updateCallback(
     id: number,
-    patch: { status?: string; staffNotes?: string }
+    patch: { status?: string; staffNotes?: string },
+    actorEmail: string
   ): AdminCallbackRequest | null {
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id, status, staff_notes FROM callback_requests WHERE id = ? LIMIT 1")
-      .get(id);
-    if (!existing) return null;
-
-    const now = new Date().toISOString();
-    db.prepare(
-      `
-      UPDATE callback_requests
-      SET status = ?, staff_notes = ?, updated_at = ?
-      WHERE id = ?
-    `
-    ).run(
-      patch.status?.trim() || String(existing.status),
-      patch.staffNotes !== undefined ? patch.staffNotes.trim() : String(existing.staff_notes || ""),
-      now,
-      id
-    );
-
-    const rows = this.listCallbacks();
-    return rows.find((item) => item.id === id) || null;
+    if (!updateFormRecord("callback_requests", id, patch, actorEmail)) return null;
+    return this.listCallbacks().find((item) => item.id === id) || null;
   },
 
   listTenantRequests(status?: string): AdminTenantRequest[] {
@@ -262,7 +269,8 @@ export const crmRepository = {
         `
         SELECT id, reference_id, user_id, tenant_name, phone, property_reference,
                issue_category, urgency, preferred_window, description,
-               status, assigned_to, staff_notes, created_at, updated_at
+               status, assigned_to, staff_notes, attachment_name, attachment_mime,
+               attachment_path, created_at, updated_at
         FROM tenant_requests
         ${filter}
         ORDER BY created_at DESC, id DESC
@@ -284,9 +292,27 @@ export const crmRepository = {
       status: String(row.status),
       assignedTo: String(row.assigned_to || ""),
       staffNotes: String(row.staff_notes || ""),
+      attachmentName: row.attachment_path ? String(row.attachment_name || "") : "",
+      attachmentMime: String(row.attachment_mime || ""),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at || row.created_at),
     }));
+  },
+
+  getTenantRequestPhoto(
+    id: number
+  ): { storedPath: string; fileName: string; mimeType: string } | null {
+    const row = getDb()
+      .prepare(
+        "SELECT attachment_name, attachment_mime, attachment_path FROM tenant_requests WHERE id = ?"
+      )
+      .get(id);
+    if (!row?.attachment_path) return null;
+    return {
+      storedPath: String(row.attachment_path).replace(/\\/g, "/"),
+      fileName: String(row.attachment_name || "photo"),
+      mimeType: String(row.attachment_mime || ""),
+    };
   },
 
   updateTenantRequest(
@@ -370,6 +396,32 @@ export const crmRepository = {
       active: Boolean(row.active),
       createdAt: String(row.created_at),
     }));
+  },
+
+  /** Resets a resident's password and/or switches their login on or off. */
+  updateResidentAccess(
+    id: number,
+    change: { password?: string; active?: boolean }
+  ): boolean {
+    const db = getDb();
+    const resident = db
+      .prepare("SELECT id FROM users WHERE id = ? AND role = 'tenant'")
+      .get(id);
+    if (!resident) return false;
+
+    if (change.password !== undefined) {
+      db.prepare(
+        "UPDATE users SET password_hash = ?, password_set_by_staff = 1 WHERE id = ?"
+      ).run(hashPassword(change.password), id);
+    }
+    if (change.active !== undefined) {
+      db.prepare("UPDATE users SET active = ? WHERE id = ?").run(
+        change.active ? 1 : 0,
+        id
+      );
+    }
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
+    return true;
   },
 
   createResidentAccount(input: {

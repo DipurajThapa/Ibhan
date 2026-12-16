@@ -1,3 +1,5 @@
+import { findPublishProblem } from "@/lib/blog/publishRules";
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
 import type { BlogPostInput, BlogPostSection, BlogPostStatus } from "@/lib/blog/types";
 import { blogRepository } from "@/lib/repositories/blogRepository";
@@ -42,14 +44,13 @@ export async function PATCH(
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await readJson(request)) as Record<string, unknown>;
     const patch: Partial<BlogPostInput> = {};
 
     if (body.title !== undefined) patch.title = String(body.title);
     if (body.slug !== undefined) patch.slug = String(body.slug);
     if (body.summary !== undefined) patch.summary = String(body.summary);
     if (body.category !== undefined) patch.category = String(body.category);
-    if (body.readTime !== undefined) patch.readTime = String(body.readTime);
     if (body.featured !== undefined) patch.featured = Boolean(body.featured);
     if (body.coverImage !== undefined) patch.coverImage = String(body.coverImage);
     if (body.coverAlt !== undefined) patch.coverAlt = String(body.coverAlt);
@@ -71,6 +72,37 @@ export async function PATCH(
           } as BlogPostSection;
         })
         .filter((sec) => sec.heading || sec.paragraphs.length > 0);
+    }
+
+    if (
+      (patch.title !== undefined && patch.title.trim().length < 4) ||
+      (patch.summary !== undefined && patch.summary.trim().length < 12) ||
+      patch.bodySections?.length === 0
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Title (4+ chars), summary (12+ chars), and at least one article section are required.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const existing = blogRepository.getPostByIdAdmin(postId);
+    const next = existing && { ...existing, ...patch };
+    const newSlug = patch.slug?.trim();
+    if (existing?.status === "published" && newSlug && newSlug !== existing.slug) {
+      return NextResponse.json(
+        {
+          error:
+            "This article is already public, so its web address has to stay the same. Changing it would break links that people have saved.",
+        },
+        { status: 400 }
+      );
+    }
+    const problem = next?.status === "published" ? findPublishProblem(next) : null;
+    if (problem) {
+      return NextResponse.json({ error: problem }, { status: 400 });
     }
 
     const updated = blogRepository.updatePostAdmin(postId, patch);

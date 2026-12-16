@@ -7,6 +7,7 @@ import {
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LeadWorkflowReceipt, submitLeadPayload } from "./LeadSubmissionShell";
+import { WhatsAppConsentField } from "./WhatsAppConsentField";
 
 export function MaintenanceEstimateForm() {
   const [workCategory, setWorkCategory] = useState("Pre-Monsoon Waterproofing & Drains");
@@ -15,6 +16,7 @@ export function MaintenanceEstimateForm() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -35,7 +37,7 @@ export function MaintenanceEstimateForm() {
         phone,
         locality,
         urgency,
-        whatsappConsent: true,
+        whatsappConsent,
         notes,
         metadata: {
           workCategory,
@@ -63,6 +65,7 @@ export function MaintenanceEstimateForm() {
           setResult(null);
           setFullName("");
           setPhone("");
+          setWhatsappConsent(false);
           setNotes("");
         }}
       />
@@ -86,25 +89,25 @@ export function MaintenanceEstimateForm() {
       </div>
 
       <div>
-        <p className="type-eyebrow text-[#5B7186]">Written Repair Quote</p>
+        <p className="type-eyebrow text-[#3D5266]">Written Repair Quote</p>
         <h3 className="mt-1 text-lg font-semibold text-[#262924]">
-          Book a diagnostic visit before approving work
+          Ask for a visit and a written quote
         </h3>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 [&>*:first-child]:sm:col-span-2">
         <div>
           <label
             htmlFor="maint-work"
-            className="block text-xs font-medium text-[#52564F]"
+            className="field-label"
           >
-            Trade / inspection
+            Type of repair
           </label>
           <select
             id="maint-work"
             value={workCategory}
             onChange={(e) => setWorkCategory(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="Pre-Monsoon Waterproofing & Drains">
               Pre-Monsoon Check
@@ -113,14 +116,14 @@ export function MaintenanceEstimateForm() {
             <option value="Seepage & Painting">Seepage &amp; Painting</option>
             <option value="Electrical & AC">Electrical &amp; AC</option>
             <option value="Carpentry & Locks">Carpentry &amp; Locks</option>
-            <option value="Pre-Handover Snag Check">Pre-Handover Snags</option>
+            <option value="Pre-Handover Snag Check">Defects check before handover</option>
           </select>
         </div>
 
         <div>
           <label
             htmlFor="maint-urgency"
-            className="block text-xs font-medium text-[#52564F]"
+            className="field-label"
           >
             Urgency
           </label>
@@ -130,7 +133,7 @@ export function MaintenanceEstimateForm() {
             onChange={(e) =>
               setUrgency(e.target.value === "urgent" ? "urgent" : "routine")
             }
-            className="mt-1 min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="routine">Routine (3–5 days)</option>
             <option value="urgent">Urgent (within 48 hours)</option>
@@ -140,7 +143,7 @@ export function MaintenanceEstimateForm() {
         <div>
           <label
             htmlFor="maint-locality"
-            className="block text-xs font-medium text-[#52564F]"
+            className="field-label"
           >
             Community
           </label>
@@ -148,7 +151,7 @@ export function MaintenanceEstimateForm() {
             id="maint-locality"
             value={locality}
             onChange={(e) => setLocality(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             {JOKA_LEAD_LOCALITIES.map((loc) => (
               <option key={loc} value={loc}>
@@ -160,33 +163,44 @@ export function MaintenanceEstimateForm() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          type="text"
-          required
-          aria-label="Your name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Owner name"
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm text-[#1E211D]"
-        />
-        <input
-          type="tel"
-          required
-          aria-label="Mobile or WhatsApp number"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="Mobile / WhatsApp (+91...)"
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm text-[#1E211D]"
-        />
+        <label className="field-label">
+          Your name
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Owner name"
+            className="field"
+          />
+        </label>
+        <label className="field-label">
+          Mobile or WhatsApp number
+          <input
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Mobile / WhatsApp (+91...)"
+            className="field"
+          />
+        </label>
       </div>
 
-      <textarea
-        rows={2}
-        aria-label="Issue description"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        placeholder="Briefly describe the fault or pre-monsoon check needed..."
-        className="w-full rounded-[8px] border border-[#D8D3C7] p-3 text-sm text-[#1E211D]"
+      <label className="field-label">
+        What needs fixing?
+        <textarea
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Briefly describe the fault or pre-monsoon check needed..."
+          className="field py-2.5"
+        />
+      </label>
+
+      <WhatsAppConsentField
+        checked={whatsappConsent}
+        onChange={setWhatsappConsent}
       />
 
       {error && (
@@ -200,7 +214,7 @@ export function MaintenanceEstimateForm() {
         disabled={submitting}
         className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#262924] px-6 text-sm font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#3D5266] disabled:opacity-60"
       >
-        <span>{submitting ? "Logging visit..." : "Request written quote"}</span>
+        <span>{submitting ? "Sending..." : "Request written quote"}</span>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>
     </form>

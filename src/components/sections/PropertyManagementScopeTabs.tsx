@@ -20,7 +20,7 @@ export function PropertyManagementScopeTabs({
     <div>
       <div>
         <p className="type-eyebrow text-[#3D5266]">
-          03 · Scope &amp; Extra Costs
+          03 · Scope and costs
         </p>
         <h2 className="type-section mt-3 text-[#262924]">
           What is included and what costs extra
@@ -29,14 +29,13 @@ export function PropertyManagementScopeTabs({
 
       <div className="mt-6 mb-10 flex">
         <div
-          role="tablist"
-          aria-label="Service transparency scope"
-          className="inline-flex shrink-0 rounded-[8px] border border-[#DDD9D0] bg-[#F5F3EE] p-1"
+          role="group"
+          aria-label="Choose a service"
+          className="flex w-full flex-col rounded-[8px] border border-[#DDD9D0] bg-[#F5F3EE] p-1 sm:w-auto sm:flex-row"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={activeScope === "care"}
+            aria-pressed={activeScope === "care"}
             onClick={() => setActiveScope("care")}
             className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[6px] px-4 text-sm font-semibold transition-colors duration-150 ${
               activeScope === "care"
@@ -45,12 +44,11 @@ export function PropertyManagementScopeTabs({
             }`}
           >
             <Home className="h-4 w-4" aria-hidden="true" />
-            <span>Property Care Scope</span>
+            <span>Property care</span>
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeScope === "maintenance"}
+            aria-pressed={activeScope === "maintenance"}
             onClick={() => setActiveScope("maintenance")}
             className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[6px] px-4 text-sm font-semibold transition-colors duration-150 ${
               activeScope === "maintenance"
@@ -59,15 +57,17 @@ export function PropertyManagementScopeTabs({
             }`}
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
-            <span>Maintenance &amp; Repair Scope</span>
+            <span>Maintenance and repairs</span>
           </button>
         </div>
       </div>
 
-      <ServiceTransparencyMatrix
-        embedded
-        matrix={activeScope === "care" ? propertyMatrix : maintenanceMatrix}
-      />
+      <div hidden={activeScope !== "care"}>
+        <ServiceTransparencyMatrix embedded matrix={propertyMatrix} />
+      </div>
+      <div hidden={activeScope !== "maintenance"}>
+        <ServiceTransparencyMatrix embedded matrix={maintenanceMatrix} />
+      </div>
     </div>
   );
 }

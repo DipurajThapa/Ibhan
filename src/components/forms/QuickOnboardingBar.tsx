@@ -5,6 +5,8 @@ import { WhatsAppButton } from "@/components/sections/WhatsAppButton";
 import { AlertTriangle, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
+import { focusOnMount } from "./focusOnMount";
 
 const LOCALITY_OPTIONS = [
   "Godrej Se7en, Joka",
@@ -65,9 +67,8 @@ export function QuickOnboardingBar() {
       return;
     }
 
-    const digits = callbackPhone.replace(/\D/g, "");
-    if (digits.length < 10) {
-      setCallbackPhoneError("Please enter a 10-digit mobile number.");
+    if (!isValidPhone(normalizePhone(callbackPhone))) {
+      setCallbackPhoneError(PHONE_ERROR);
       return;
     }
 
@@ -116,7 +117,7 @@ export function QuickOnboardingBar() {
   return (
     <div
       id="quick-start"
-      className="rounded-[16px] border border-[#D8D3C7] bg-[#FFFFFF] p-6 shadow-[0_8px_24px_rgba(38,41,36,0.04)] sm:p-8"
+      className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 shadow-[0_8px_24px_rgba(38,41,36,0.04)] sm:p-8"
     >
       <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[#DDD9D0] pb-5 sm:flex-row sm:items-center">
         <div>
@@ -125,20 +126,19 @@ export function QuickOnboardingBar() {
           </p>
           <p className="mt-0.5 text-sm text-[#5C635A]">
             {activeTab === "brief"
-              ? "Pre-fills your property details on the consultation page."
+              ? "Four quick choices, then your contact details on the next page."
               : "Share your number and a coordinator replies within 2 working hours."}
           </p>
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Homepage enquiry options"
           className="inline-flex rounded-[8px] border border-[#DDD9D0] bg-[#F5F3EE] p-1"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === "brief"}
+            aria-pressed={activeTab === "brief"}
             onClick={() => setActiveTab("brief")}
             className={`min-h-[40px] rounded-[6px] px-4 text-sm font-semibold transition-colors duration-150 ${
               activeTab === "brief"
@@ -146,12 +146,11 @@ export function QuickOnboardingBar() {
                 : "text-[#5C635A] hover:text-[#262924]"
             }`}
           >
-            Build a property brief
+            Describe my home
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === "callback"}
+            aria-pressed={activeTab === "callback"}
             onClick={() => setActiveTab("callback")}
             className={`min-h-[40px] rounded-[6px] px-4 text-sm font-semibold transition-colors duration-150 ${
               activeTab === "callback"
@@ -294,7 +293,11 @@ export function QuickOnboardingBar() {
                 <LitWindowMark size={22} tone="light" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-[#262924]">
+                <h3
+                  ref={focusOnMount}
+                  tabIndex={-1}
+                  className="text-lg font-semibold text-[#262924] outline-none"
+                >
                   Call back request received.
                 </h3>
                 <p className="mt-1 text-base text-[#1E211D]">
@@ -321,7 +324,7 @@ export function QuickOnboardingBar() {
                   setCallbackPhone("");
                   setCallbackWhatsapp(false);
                 }}
-                className="min-h-[44px] rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-4 text-sm font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+                className="min-h-[44px] rounded-full border border-[#767D73] bg-[#FFFFFF] px-4 text-sm font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
               >
                 Send another request
               </button>
@@ -445,7 +448,7 @@ export function QuickOnboardingBar() {
               <button
                 type="submit"
                 disabled={callbackSubmitting}
-                className="h-12 w-full rounded-[8px] bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60 lg:w-auto lg:whitespace-nowrap"
+                className="h-12 w-full rounded-full bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60 lg:w-auto lg:whitespace-nowrap"
               >
                 {callbackSubmitting ? "Sending..." : "Request a call"}
               </button>

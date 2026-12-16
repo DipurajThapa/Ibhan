@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { applySchema } from "./schema";
-import { seedGuides } from "./seedGuides";
+import { seedArticles } from "./seedArticles";
 import { seedUsers } from "./seedUsers";
 
 export interface SqlStatement {
@@ -41,14 +41,24 @@ function loadSqliteModule(): BuiltinSqliteModule {
   return require("node:sqlite") as BuiltinSqliteModule;
 }
 
+function databasePath(): string {
+  return (
+    process.env.DATABASE_PATH?.trim() ||
+    path.join(process.cwd(), "data", "ibhan.db")
+  );
+}
+
+/** Resident photos sit beside the database, so one persistent disk keeps both. */
+export function uploadsDirectory(): string {
+  return path.join(path.dirname(databasePath()), "uploads");
+}
+
 export function getDb(): SqliteDatabase {
   if (globalThis.__ibhanDb) {
     return globalThis.__ibhanDb;
   }
 
-  const dbPath =
-    process.env.DATABASE_PATH?.trim() ||
-    path.join(process.cwd(), "data", "ibhan.db");
+  const dbPath = databasePath();
 
   if (dbPath !== ":memory:") {
     mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -62,7 +72,7 @@ export function getDb(): SqliteDatabase {
   db.exec("PRAGMA busy_timeout = 5000;");
 
   applySchema(db);
-  seedGuides(db);
+  seedArticles(db);
   seedUsers(db);
 
   globalThis.__ibhanDb = db;

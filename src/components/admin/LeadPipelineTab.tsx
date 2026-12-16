@@ -110,6 +110,11 @@ export function LeadPipelineTab({
       }
       onNotice(`Updated lead ${lead.referenceId} (${LEAD_STAGE_LABELS[draft.stage]}).`);
       await onRefresh();
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[lead.id];
+        return next;
+      });
     } catch (err) {
       onError(err instanceof Error ? err.message : "Failed to update lead.");
     } finally {
@@ -346,7 +351,7 @@ export function LeadPipelineTab({
                             {Object.entries(lead.metadata).map(([k, v]) => (
                               <span
                                 key={k}
-                                className="rounded-[6px] border border-[#EAE6DD] bg-[#F5F3EE] px-2 py-0.5 text-xs text-[#52564F]"
+                                className="break-all rounded-[6px] border border-[#EAE6DD] bg-[#F5F3EE] px-2 py-0.5 text-xs text-[#52564F]"
                               >
                                 {k}: {v}
                               </span>
@@ -355,7 +360,7 @@ export function LeadPipelineTab({
                         )}
 
                         {lead.notes && (
-                          <p className="mt-2 rounded-[6px] bg-[#F5F3EE] px-3 py-2 text-xs text-[#1E211D]">
+                          <p className="mt-2 wrap-anywhere rounded-[6px] bg-[#F5F3EE] px-3 py-2 text-xs text-[#1E211D]">
                             Owner note: {lead.notes}
                           </p>
                         )}

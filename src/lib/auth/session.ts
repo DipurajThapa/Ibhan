@@ -1,11 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { verifyPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { getDb } from "@/lib/db/client";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 export const SESSION_COOKIE_NAME = "ibhan_session";
 const SESSION_TTL_DAYS = 30;
+// Checked when an email has no account, so both answers take equally long.
+const UNKNOWN_ACCOUNT_HASH = hashPassword(randomBytes(16).toString("hex"));
 
 export interface AuthUser {
   id: number;
@@ -33,12 +36,11 @@ export function authenticateCredentials(
     )
     .get(normalized);
 
-  if (!row || Number(row.active) !== 1) {
-    return null;
-  }
-
-  const valid = verifyPassword(password, String(row.password_hash));
-  if (!valid) {
+  const valid = verifyPassword(
+    password,
+    row ? String(row.password_hash) : UNKNOWN_ACCOUNT_HASH
+  );
+  if (!row || !valid || Number(row.active) !== 1) {
     return null;
   }
 
@@ -121,6 +123,7 @@ export async function getAuthenticatedUser(): Promise<AuthUser | null> {
   if (!sessionId) {
     return null;
   }
+  await io();
   return getUserBySessionId(sessionId);
 }
 

@@ -2,6 +2,8 @@ export const ALLOWED_ATTACHMENT_MIMES = new Set<string>([
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/heic",
+  "image/heif",
   "application/pdf",
 ]);
 
@@ -11,8 +13,11 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 }
 
+export const PHONE_ERROR =
+  "Please enter a 10-digit Indian mobile number. For a number outside India, start with + and the country code.";
+
 export function normalizePhone(phone: string): string {
-  return phone.trim().replace(/\s+/g, " ");
+  return phone.trim().replace(/\s+/g, " ").replace(/^00/, "+");
 }
 
 /**
@@ -21,6 +26,7 @@ export function normalizePhone(phone: string): string {
  */
 export function isValidPhone(phone: string): boolean {
   const trimmed = phone.trim();
+  if (!/^\+?[\d\s().-]+$/.test(trimmed)) return false;
   const digits = trimmed.replace(/\D/g, "");
   if (trimmed.startsWith("+")) {
     if (trimmed.startsWith("+91")) {

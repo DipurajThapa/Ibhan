@@ -2,7 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generateReferenceId, sanitizeFileName } from "@/lib/api/validation";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
-import { getDb } from "@/lib/db/client";
+import { getDb, uploadsDirectory } from "@/lib/db/client";
+import { mirrorToWebhook } from "./webhook";
 import type {
   IssueCategory,
   OwnerEnquiryPayload,
@@ -17,10 +18,6 @@ const NEXT_STEP_MESSAGE =
   "A named Ibhan coordinator in Joka will reply within 2 working hours (Monday to Saturday).";
 
 export class SqliteSubmissionRepository implements SubmissionRepository {
-  private readonly webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL?.trim();
-  private readonly webhookSecret =
-    process.env.SUBMISSION_WEBHOOK_SECRET?.trim() || "";
-
   async saveOwnerEnquiry(payload: OwnerEnquiryPayload): Promise<SubmissionResult> {
     const referenceId = generateReferenceId("IBH-OWN");
     const receivedAt = new Date().toISOString();
@@ -51,18 +48,14 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
       receivedAt
     );
 
-    const synced = await this.mirrorWebhook(
-      "owner_enquiry",
-      referenceId,
-      receivedAt,
-      payload
+    mirrorToWebhook(
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+      { kind: "owner_enquiry", referenceId, receivedAt, payload },
+      () =>
+        db
+          .prepare("UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?")
+          .run(referenceId)
     );
-
-    if (synced) {
-      db.prepare(
-        "UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?"
-      ).run(referenceId);
-    }
 
     // Also route into unified automated CRM pipeline
     await captureAndAutomateLead(
@@ -96,7 +89,7 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
     return {
       ok: true,
       referenceId,
-      mode: synced ? "sqlite+webhook" : "sqlite",
+      mode: "sqlite",
       receivedAt,
       nextStep: NEXT_STEP_MESSAGE,
     };
@@ -109,7 +102,7 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
 
     let attachmentPath: string | null = null;
     if (payload.attachment?.base64Content && payload.attachment.fileName) {
-      const uploadsDir = path.join(process.cwd(), "data", "uploads");
+      const uploadsDir = uploadsDirectory();
       await mkdir(uploadsDir, { recursive: true });
       const safeName = sanitizeFileName(payload.attachment.fileName);
       const targetPath = path.join(uploadsDir, `${referenceId}-${safeName}`);
@@ -117,7 +110,7 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
         targetPath,
         Buffer.from(payload.attachment.base64Content, "base64")
       );
-      attachmentPath = path.relative(process.cwd(), targetPath);
+      attachmentPath = path.basename(targetPath);
     }
 
     db.prepare(`
@@ -144,29 +137,25 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
       receivedAt
     );
 
-    const synced = await this.mirrorWebhook(
-      "tenant_request",
-      referenceId,
-      receivedAt,
-      payload
+    mirrorToWebhook(
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+      { kind: "tenant_request", referenceId, receivedAt, payload },
+      () =>
+        db
+          .prepare("UPDATE tenant_requests SET sheets_synced = 1 WHERE reference_id = ?")
+          .run(referenceId)
     );
-
-    if (synced) {
-      db.prepare(
-        "UPDATE tenant_requests SET sheets_synced = 1 WHERE reference_id = ?"
-      ).run(referenceId);
-    }
 
     return {
       ok: true,
       referenceId,
-      mode: synced ? "sqlite+webhook" : "sqlite",
+      mode: "sqlite",
       receivedAt,
       nextStep: NEXT_STEP_MESSAGE,
     };
   }
 
-  listTenantRequestsByUser(userId: number, limit = 10): TenantRequestRecord[] {
+  listTenantRequestsByUser(userId: number, limit = 100): TenantRequestRecord[] {
     const db = getDb();
     const rows = db
       .prepare(
@@ -195,40 +184,6 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at || row.created_at),
     }));
-  }
-
-  private async mirrorWebhook(
-    kind: "owner_enquiry" | "tenant_request",
-    referenceId: string,
-    receivedAt: string,
-    payload: OwnerEnquiryPayload | TenantRequestPayload
-  ): Promise<boolean> {
-    if (!this.webhookUrl) {
-      return false;
-    }
-
-    try {
-      const response = await fetch(this.webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          secret: this.webhookSecret,
-          kind,
-          referenceId,
-          receivedAt,
-          payload,
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      return response.ok;
-    } catch (error) {
-      console.warn(
-        `Webhook sync skipped for ${referenceId} (saved safely in SQLite):`,
-        error
-      );
-      return false;
-    }
   }
 }
 

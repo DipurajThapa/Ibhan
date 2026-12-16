@@ -9,7 +9,10 @@ import type {
 } from "@/lib/submissions/types";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, useRef } from "react";
+import { flushSync } from "react-dom";
+import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
+import { focusOnMount } from "./focusOnMount";
 
 const VALID_STATUSES: PropertyStatus[] = ["vacant", "occupied", "needs-tenant"];
 const VALID_TYPES: PropertyType[] = [
@@ -35,10 +38,13 @@ const STATUS_LABELS: Record<PropertyStatus, string> = {
   "needs-tenant": "Needs tenant",
 };
 
+type Step = 1 | 2 | 3;
+
 export function OwnerOnboardingForm() {
   const searchParams = useSearchParams();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const [step, setStep] = useState<Step>(1);
   const [propertyStatus, setPropertyStatus] = useState<PropertyStatus>(() => {
     const qStatus = searchParams.get("status") as PropertyStatus | null;
     return qStatus && VALID_STATUSES.includes(qStatus) ? qStatus : "vacant";
@@ -58,7 +64,7 @@ export function OwnerOnboardingForm() {
     return qArea && qArea.trim().length > 0 ? qArea.trim() : "Joka";
   });
 
-  const [configuration, setConfiguration] = useState("2 BHK / 3 BHK Flat");
+  const [configuration, setConfiguration] = useState("");
   const [ownerLocation, setOwnerLocation] = useState<OwnerLocation>("kolkata");
   const [notes, setNotes] = useState("");
 
@@ -76,22 +82,39 @@ export function OwnerOnboardingForm() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [referenceId, setReferenceId] = useState<string | null>(null);
 
+  function showStep(next: Step) {
+    // Drawn at once so the new step's heading can take focus.
+    flushSync(() => {
+      setError(null);
+      setStep(next);
+    });
+    stepHeading.current?.focus();
+  }
+
+  function goToStep(next: Step) {
+    window.history.pushState({ enquiryStep: next }, "");
+    showStep(next);
+  }
+
+  // The browser's Back button returns to the previous step, answers kept.
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) =>
+      showStep(event.state?.enquiryStep ?? 1);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+
   function handleNextFromStep1() {
     if (!locality.trim()) {
       setError("Please enter the locality or complex name in Joka.");
       return;
     }
-    setError(null);
-    setStep(2);
+    goToStep(2);
   }
 
   function handleNextFromStep2() {
-    if (!configuration.trim()) {
-      setError("Please enter the flat or house size (for example, 3 BHK flat).");
-      return;
-    }
-    setError(null);
-    setStep(3);
+    goToStep(3);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -99,9 +122,8 @@ export function OwnerOnboardingForm() {
     setError(null);
     setPhoneError(null);
 
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) {
-      setPhoneError("Please enter a 10-digit mobile number.");
+    if (!isValidPhone(normalizePhone(phone))) {
+      setPhoneError(PHONE_ERROR);
       return;
     }
 
@@ -162,7 +184,11 @@ export function OwnerOnboardingForm() {
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#ECF2EE] text-[#2F6248]">
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-2xl font-semibold text-[#262924]">
+        <h2
+          ref={focusOnMount}
+          tabIndex={-1}
+          className="mt-4 text-2xl font-semibold text-[#262924] outline-none"
+        >
           Request received.
         </h2>
         <p className="measure-prose mt-2 text-base leading-[1.65] text-[#1E211D]">
@@ -178,7 +204,8 @@ export function OwnerOnboardingForm() {
           <p className="font-semibold text-[#262924]">Summary recorded</p>
           <p className="mt-1 text-[#5C635A]">
             {SERVICE_LABELS[serviceScope]} · {STATUS_LABELS[propertyStatus]} ·{" "}
-            {locality} ({configuration})
+            {locality}
+            {configuration && ` (${configuration})`}
           </p>
         </div>
 
@@ -194,7 +221,7 @@ export function OwnerOnboardingForm() {
               setReferenceId(null);
               setStep(1);
             }}
-            className="min-h-[44px] rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+            className="min-h-[44px] rounded-full border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
           >
             Send another enquiry
           </button>
@@ -215,7 +242,11 @@ export function OwnerOnboardingForm() {
             Step <span className="type-figure">{step}</span> of{" "}
             <span className="type-figure">3</span>
           </p>
-          <h2 className="mt-1 text-xl font-semibold text-[#262924]">
+          <h2
+            ref={stepHeading}
+            tabIndex={-1}
+            className="mt-1 text-xl font-semibold text-[#262924] outline-none"
+          >
             {step === 1 && "Tell us about your home"}
             {step === 2 && "Size and where you live"}
             {step === 3 && "How we can reach you"}
@@ -260,16 +291,17 @@ export function OwnerOnboardingForm() {
       {step === 1 && (
         <div className="space-y-5">
           <div>
-            <p className="mb-2 text-[13px] font-medium text-[#1E211D]">
+            <p id="owner-service" className="mb-2 text-[13px] font-medium text-[#1E211D]">
               Service needed
             </p>
-            <div className="grid gap-2.5 sm:grid-cols-3">
+            <div role="group" aria-labelledby="owner-service" className="grid gap-2.5 sm:grid-cols-3">
               {VALID_SERVICES.map((option) => (
                 <button
                   key={option}
                   type="button"
+                  aria-pressed={serviceScope === option}
                   onClick={() => setServiceScope(option)}
-                  className={`min-h-[48px] rounded-[8px] border px-3.5 py-2.5 text-left text-base font-medium transition-colors duration-150 ${
+                  className={`min-h-[48px] rounded-full border px-3.5 py-2.5 text-center text-base font-medium transition-colors duration-150 ${
                     serviceScope === option
                       ? "border-[#262924] bg-[#262924] text-[#F5F3EE]"
                       : "border-[#767D73] bg-[#FFFFFF] text-[#1E211D] hover:bg-[#EAE6DD]"
@@ -359,7 +391,7 @@ export function OwnerOnboardingForm() {
             <button
               type="button"
               onClick={handleNextFromStep1}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-[#D4943A] px-6 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D4943A] px-6 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D]"
             >
               <span>Continue</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -375,7 +407,7 @@ export function OwnerOnboardingForm() {
               htmlFor="owner-config"
               className="mb-2 block text-[13px] font-medium text-[#1E211D]"
             >
-              Size and layout
+              Size and layout (optional)
             </label>
             <input
               id="owner-config"
@@ -388,10 +420,10 @@ export function OwnerOnboardingForm() {
           </div>
 
           <div>
-            <p className="mb-2 text-[13px] font-medium text-[#1E211D]">
+            <p id="owner-based" className="mb-2 text-[13px] font-medium text-[#1E211D]">
               Where are you based?
             </p>
-            <div className="grid gap-2.5 sm:grid-cols-3">
+            <div role="group" aria-labelledby="owner-based" className="grid gap-2.5 sm:grid-cols-3">
               {[
                 { value: "kolkata", label: "In Kolkata" },
                 { value: "other-india", label: "Another Indian city" },
@@ -400,8 +432,9 @@ export function OwnerOnboardingForm() {
                 <button
                   key={loc.value}
                   type="button"
+                  aria-pressed={ownerLocation === loc.value}
                   onClick={() => setOwnerLocation(loc.value as OwnerLocation)}
-                  className={`min-h-[48px] rounded-[8px] border px-3.5 py-2.5 text-base font-medium transition-colors duration-150 ${
+                  className={`min-h-[48px] rounded-full border px-3.5 py-2.5 text-base font-medium transition-colors duration-150 ${
                     ownerLocation === loc.value
                       ? "border-[#262924] bg-[#262924] text-[#F5F3EE]"
                       : "border-[#767D73] bg-[#FFFFFF] text-[#1E211D] hover:bg-[#EAE6DD]"
@@ -433,8 +466,8 @@ export function OwnerOnboardingForm() {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setStep(1)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+              onClick={() => window.history.back()}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Back</span>
@@ -442,7 +475,7 @@ export function OwnerOnboardingForm() {
             <button
               type="button"
               onClick={handleNextFromStep2}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-[#D4943A] px-6 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D4943A] px-6 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D]"
             >
               <span>Continue</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -491,12 +524,13 @@ export function OwnerOnboardingForm() {
                 }}
                 placeholder="+91 98300 12345"
                 aria-invalid={Boolean(phoneError)}
+                aria-describedby={phoneError ? "owner-phone-error" : undefined}
                 className={`h-12 w-full rounded-[8px] border bg-[#FFFFFF] px-3.5 text-base text-[#1E211D] ${
                   phoneError ? "border-[#B5453A]" : "border-[#767D73]"
                 }`}
               />
               {phoneError && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-[#92352C]">
+                <p id="owner-phone-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm text-[#92352C]">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{phoneError}</span>
                 </p>
@@ -540,8 +574,8 @@ export function OwnerOnboardingForm() {
                   <option value="Weekday daytime (10 am – 6 pm IST)">
                     Weekday daytime (10 am – 6 pm IST)
                   </option>
-                  <option value="Evening (6 pm – 8 pm IST)">
-                    Evening (6 pm – 8 pm IST)
+                  <option value="Late afternoon (4 pm – 6:30 pm IST)">
+                    Late afternoon (4 pm – 6:30 pm IST)
                   </option>
                   <option value="Saturday morning (10 am – 2 pm IST)">
                     Saturday morning (10 am – 2 pm IST)
@@ -571,8 +605,8 @@ export function OwnerOnboardingForm() {
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <button
               type="button"
-              onClick={() => setStep(2)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+              onClick={() => window.history.back()}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Back</span>
@@ -580,7 +614,7 @@ export function OwnerOnboardingForm() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-[#D4943A] px-7 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D] disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D4943A] px-7 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D] disabled:opacity-60"
             >
               {submitting ? "Sending..." : "Send"}
             </button>

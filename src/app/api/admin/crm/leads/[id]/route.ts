@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
 import { LEAD_STAGES, type LeadStage } from "@/lib/crm/types";
 import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
@@ -36,7 +37,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid lead id." }, { status: 400 });
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readJson(request)) as Record<string, unknown>;
   const stageRaw = body.stage !== undefined ? String(body.stage).trim() : undefined;
   if (stageRaw && !LEAD_STAGES.includes(stageRaw as LeadStage)) {
     return NextResponse.json({ error: "Invalid pipeline stage." }, { status: 400 });

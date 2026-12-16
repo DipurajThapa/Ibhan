@@ -3,16 +3,16 @@ import { TenantSignInForm } from "@/components/auth/TenantSignInForm";
 import { PageHero } from "@/components/sections/PageHero";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
 
-export const metadata: Metadata = {
-  title: "Resident Portal & Service Requests | Ibhan",
+export const metadata = pageMetadata({
+  title: "Resident Portal and Repair Requests | Ibhan",
   description:
-    "Sign in to the Ibhan Resident Portal to submit and track repair requests for managed homes in Joka, Kolkata.",
-  robots: { index: false, follow: false },
-  alternates: { canonical: "/tenant-support" },
-};
+    "Sign in to the Ibhan Resident Portal to send and track repair requests for a managed home in Joka, Kolkata.",
+  path: "/tenant-support",
+  index: false,
+});
 
 async function TenantPortalGate() {
   const user = await getAuthenticatedUser();
@@ -41,7 +41,7 @@ export default function TenantSupportPage() {
       />
 
       <section className="bg-[#F5F3EE] py-14 sm:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <Suspense
             fallback={
               <div className="mx-auto max-w-[540px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">

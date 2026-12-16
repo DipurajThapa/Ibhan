@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
 import { TASK_STATUSES, type TaskStatus } from "@/lib/crm/types";
 import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
@@ -16,7 +17,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid task id." }, { status: 400 });
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readJson(request)) as Record<string, unknown>;
   const status = String(body.status || "").trim() as TaskStatus;
   if (!TASK_STATUSES.includes(status)) {
     return NextResponse.json({ error: "Invalid task status." }, { status: 400 });

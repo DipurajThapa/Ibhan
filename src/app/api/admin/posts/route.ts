@@ -1,4 +1,6 @@
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
+import { findPublishProblem } from "@/lib/blog/publishRules";
 import type { BlogPostSection, BlogPostStatus } from "@/lib/blog/types";
 import { blogRepository } from "@/lib/repositories/blogRepository";
 import { NextResponse } from "next/server";
@@ -16,7 +18,7 @@ export async function POST(request: Request) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await readJson(request)) as Record<string, unknown>;
     const title = String(body.title || "").trim();
     const summary = String(body.summary || "").trim();
     const category = String(body.category || "").trim();
@@ -55,19 +57,25 @@ export async function POST(request: Request) {
     const status: BlogPostStatus =
       body.status === "draft" ? "draft" : "published";
 
+    const slug = body.slug ? String(body.slug) : undefined;
+    const coverAlt = String(body.coverAlt || "");
+    const problem = status === "published" ? findPublishProblem({ title, slug, summary, coverAlt }) : null;
+    if (problem) {
+      return NextResponse.json({ error: problem }, { status: 400 });
+    }
+
     const post = blogRepository.createPostAdmin({
       title,
-      slug: body.slug ? String(body.slug) : undefined,
+      slug,
       summary,
       category,
-      readTime: body.readTime ? String(body.readTime) : undefined,
       featured: Boolean(body.featured),
       status,
       coverImage,
-      coverAlt: body.coverAlt ? String(body.coverAlt) : title,
+      coverAlt,
       authorName: body.authorName
         ? String(body.authorName)
-        : "Ibhan Joka Operations Team",
+        : "Ibhan Property Management",
       bodySections,
     });
 

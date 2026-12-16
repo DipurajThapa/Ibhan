@@ -7,15 +7,15 @@ import Image from "next/image";
 import { useState } from "react";
 
 const STATEMENT_ROWS = [
-  { item: "Rent received", date: "5 March 2026", amount: "28,500.00" },
-  { item: "Kitchen tap repair", date: "12 March 2026", amount: "−1,850.00" },
-  { item: "Management fee", date: "31 March 2026", amount: "−2,850.00" },
+  { item: "Rent paid straight to you by the tenant", date: "5 March 2026", amount: "28,500.00" },
+  { item: "Kitchen tap repair", date: "12 March 2026", amount: "1,850.00" },
+  { item: "Management fee", date: "31 March 2026", amount: "2,850.00" },
 ] as const;
 
 const PROOF_TABS = [
-  { id: "visit", label: "Photo Visit Log", icon: Camera },
-  { id: "quote", label: "Pre-Approved Quote", icon: FileCheck2 },
-  { id: "statement", label: "Monthly Statement", icon: ReceiptText },
+  { id: "visit", label: "Photo visit log", icon: Camera },
+  { id: "quote", label: "Repair quote", icon: FileCheck2 },
+  { id: "statement", label: "Monthly statement", icon: ReceiptText },
 ] as const;
 
 export function EditorialStatement() {
@@ -24,21 +24,21 @@ export function EditorialStatement() {
 
   return (
     <section className="bg-[#262924] py-16 text-[#F5F3EE] sm:py-24 lg:py-28">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div>
-          <p className="type-eyebrow text-[#8FA3B5]">Owner Proof</p>
+          <p className="type-eyebrow text-[#8FA3B5]">Sample reports</p>
           <h2 className="type-section mt-3 text-[#F5F3EE]">
             What you receive every month
           </h2>
           <p className="measure-prose mt-3 text-base leading-[1.65] text-[#B8BDB3]">
-            Dated site photographs, written repair estimates before money is
-            spent, and one-page tabular statements.
+            Dated photos from each visit, a written quote before money is spent,
+            and a one-page statement. These samples show the format.
           </p>
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
           <div
-            role="tablist"
+            role="group"
             aria-label="Preview owner proof formats"
             className="flex flex-col gap-3 lg:col-span-4"
           >
@@ -49,8 +49,7 @@ export function EditorialStatement() {
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={selected}
+                  aria-pressed={selected}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex min-h-[52px] items-center gap-3 rounded-[8px] border px-4 text-left text-base font-medium transition-colors duration-150 ${
                     selected
@@ -119,7 +118,7 @@ export function EditorialStatement() {
                           className="h-4 w-4 shrink-0 text-[#2F6248]"
                           aria-hidden="true"
                         />
-                        <span>CESC meter photographed and shared</span>
+                        <span>Electricity meter photographed and shared</span>
                       </li>
                     </ul>
                   </div>
@@ -173,7 +172,7 @@ export function EditorialStatement() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDD9D0] pb-3">
                     <div>
                       <p className="type-eyebrow text-[#3D5266]">
-                        Illustrative Statement Format
+                        Sample statement
                       </p>
                       <h3 className="mt-1 text-xl font-semibold text-[#262924]">
                         March 2026 · PS The 102, Joka
@@ -203,10 +202,10 @@ export function EditorialStatement() {
 
                   <div className="mt-3 flex items-baseline justify-between border-t border-[#767D73] pt-3">
                     <span className="text-sm font-medium text-[#5C635A]">
-                      Paid to owner (sample)
+                      Repair and fee to pay Ibhan (sample figures, not our price list)
                     </span>
                     <span className="type-figure text-2xl font-semibold text-[#262924]">
-                      ₹23,800.00
+                      ₹4,700.00
                     </span>
                   </div>
                 </div>

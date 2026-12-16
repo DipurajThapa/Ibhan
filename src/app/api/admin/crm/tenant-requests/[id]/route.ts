@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
 import { TENANT_REQUEST_STATUSES } from "@/lib/blog/types";
 import { crmRepository } from "@/lib/repositories/crmRepository";
@@ -16,7 +17,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid request id." }, { status: 400 });
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readJson(request)) as Record<string, unknown>;
   const status = body.status !== undefined ? String(body.status).trim() : undefined;
   if (
     status &&

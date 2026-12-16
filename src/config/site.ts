@@ -14,6 +14,8 @@ export const SITE_CONFIG = {
   officeAddress:
     process.env.NEXT_PUBLIC_OFFICE_ADDRESS ||
     "Godrej Se7en, Joka, Kolkata, West Bengal, India - 700104",
+  // Turn on only once an analytics tool is installed; it brings back the cookie choice.
+  analyticsEnabled: process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === "true",
   officeHours: "Monday – Saturday, 9:30 am – 6:30 pm IST",
   serviceCorridors: [
     "Godrej Se7en, Joka",
@@ -27,6 +29,7 @@ export const SITE_CONFIG = {
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Property Management", href: "/property-management" },
   { label: "Rental Management", href: "/rental-management" },
+  { label: "Repairs", href: "/property-management#maintenance" },
   { label: "Blog", href: "/blog" },
   { label: "About Ibhan", href: "/about" },
 ];
@@ -38,15 +41,15 @@ export const FOOTER_NAV = {
       label: "Maintenance & Repairs",
       href: "/property-management#maintenance",
     },
-    { label: "Blog & Owner's Guides", href: "/blog" },
     { label: "Rental Management", href: "/rental-management" },
+    { label: "Blog and Owner Guides", href: "/blog" },
   ],
   company: [
     { label: "Home", href: "/" },
     { label: "About Ibhan", href: "/about" },
     { label: "Contact", href: "/contact" },
     { label: "Resident Portal", href: "/tenant-support" },
-    { label: "Staff CMS & CRM", href: "/admin" },
+    { label: "Staff sign in", href: "/admin" },
   ],
 };
 

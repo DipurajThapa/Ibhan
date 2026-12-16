@@ -1,4 +1,5 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
+import { readJson } from "@/lib/api/readJson";
 import { isValidEmail } from "@/lib/api/validation";
 import { newsletterRepository } from "@/lib/repositories/newsletterRepository";
 import { NextResponse } from "next/server";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
+    const body = (await readJson(request)) as {
       email?: string;
       fullName?: string;
       topicInterest?: string;
@@ -60,14 +61,13 @@ export async function POST(request: Request) {
 
     const result = newsletterRepository.subscribe({
       email,
-      fullName: body.fullName,
-      topicInterest: body.topicInterest,
+      fullName: String(body.fullName || ""),
+      topicInterest: String(body.topicInterest || ""),
       consentText: CONSENT_TEXT,
-      sourcePage: body.sourcePage,
+      sourcePage: String(body.sourcePage || ""),
     });
 
-    const httpStatus = result.status === "already-subscribed" ? 200 : 201;
-    return NextResponse.json(result, { status: httpStatus });
+    return NextResponse.json(result, { status: 201 });
   } catch (error) {
     console.error("Failed to subscribe to Owner Notes:", error);
     return NextResponse.json(

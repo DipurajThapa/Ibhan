@@ -25,7 +25,6 @@ export function NewsletterSignupSection({
   const [serverError, setServerError] = useState<string | null>(null);
   const [successState, setSuccessState] = useState<{
     message: string;
-    unsubscribePath?: string;
     email: string;
   } | null>(null);
 
@@ -70,7 +69,6 @@ export function NewsletterSignupSection({
 
       setSuccessState({
         message: data.message,
-        unsubscribePath: data.unsubscribePath,
         email: data.email || trimmedEmail,
       });
     } catch (err) {
@@ -92,7 +90,7 @@ export function NewsletterSignupSection({
       id="owner-notes"
       className={`border-t border-[#DDD9D0] ${sectionBg} py-16 sm:py-24`}
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div
           className={`rounded-[12px] border border-[#DDD9D0] ${cardBg} p-6 sm:p-10 lg:p-12`}
         >
@@ -145,14 +143,12 @@ export function NewsletterSignupSection({
                       >
                         Add another address
                       </button>
-                      {successState.unsubscribePath && (
-                        <Link
-                          href={successState.unsubscribePath}
-                          className="font-medium text-[#5C635A] underline decoration-[#767D73] underline-offset-4 hover:text-[#262924]"
-                        >
-                          Manage or unsubscribe
-                        </Link>
-                      )}
+                      <Link
+                        href="/newsletter/unsubscribe"
+                        className="font-medium text-[#5C635A] underline decoration-[#767D73] underline-offset-4 hover:text-[#262924]"
+                      >
+                        Manage or unsubscribe
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -304,7 +300,7 @@ export function NewsletterSignupSection({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[8px] bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60"
+                    className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-full bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60"
                   >
                     {submitting ? "Subscribing..." : "Subscribe to Owner Notes"}
                   </button>

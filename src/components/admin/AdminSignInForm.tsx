@@ -102,7 +102,7 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@ibhan.in"
+            placeholder="you@example.com"
             className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
           />
         </div>
@@ -144,17 +144,6 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
           {submitting ? "Signing in..." : "Sign in to CMS & CRM"}
         </button>
       </form>
-
-      <div className="mt-6 rounded-[8px] border border-[#D8D3C7] bg-[#F5F3EE] p-4 text-xs leading-relaxed text-[#52564F]">
-        <p className="font-semibold text-[#262924]">Demo staff credentials</p>
-        <p className="mt-1">
-          Email: <span className="font-medium text-[#1E211D]">admin@ibhan.in</span>
-        </p>
-        <p>
-          Password:{" "}
-          <span className="font-medium text-[#1E211D]">IbhanAdmin2026</span>
-        </p>
-      </div>
     </div>
   );
 }

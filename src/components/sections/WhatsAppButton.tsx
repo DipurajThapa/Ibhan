@@ -32,7 +32,7 @@ export function WhatsAppButton({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] px-5 py-2.5 text-base font-semibold transition-colors duration-150 ${styles} ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition-colors duration-150 ${styles} ${className}`}
     >
       <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{label}</span>

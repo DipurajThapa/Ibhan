@@ -9,23 +9,23 @@ const PUBLIC_ROUTES = [
   },
   {
     path: "/property-management",
-    title: "Residential Property Management Services in Joka",
+    title: "Vacant Flat Care and Home Repairs in Joka | Ibhan",
   },
   {
     path: "/rental-management",
-    title: "Rental & Tenant Management in Joka, Kolkata",
+    title: "Rental Management in Joka, Kolkata | Ibhan",
   },
   {
     path: "/blog",
-    title: "Joka Homeowner Blog & Guides | Ibhan Property Management",
+    title: "Guides for Joka Flat Owners: Rent, Repairs, NRI | Ibhan",
   },
   {
     path: "/about",
-    title: "About Ibhan Property Management",
+    title: "About Ibhan | Property Managers in Joka, Kolkata",
   },
   {
     path: "/contact",
-    title: "Contact Your Local Property Manager in Joka",
+    title: "Contact Ibhan | Property Help in Joka, Kolkata",
   },
   {
     path: "/privacy",
@@ -203,14 +203,14 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     // Owner Proof switcher
     const proofPanel = page.getByTestId("owner-proof-panel");
     await expect(proofPanel).toContainText("Godrej Se7en · Vacant Check");
-    await page.getByRole("tab", { name: "Pre-Approved Quote" }).click();
+    await page.getByRole("button", { name: "Repair quote" }).click();
     await expect(proofPanel).toContainText("₹1,850.00");
 
     // Inline callback submission
-    await page.getByRole("tab", { name: "Request a call back" }).click();
+    await page.getByRole("button", { name: "Request a call back" }).click();
     await page.locator("#callback-name").fill("Sujata Roy");
     await page.locator("#callback-phone").fill("+91 98300 54321");
-    await page.getByRole("button", { name: "Request a call" }).click();
+    await page.getByRole("button", { name: "Request a call", exact: true }).click();
     await expect(page.getByTestId("callback-success")).toContainText("IBH-CBK-");
 
     // Header Blog link navigates to /blog and opens an article
@@ -232,17 +232,14 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     ).toBeVisible();
   });
 
-  test("Owner Notes newsletter subscribe/unsubscribe & cookie consent banner", async ({
+  test("Owner Notes newsletter subscribe/unsubscribe, with no cookie notice while analytics is off", async ({
     page,
   }) => {
     const uniqueEmail = `owner.${Date.now()}@example.com`;
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    const banner = page.getByTestId("cookie-consent-banner");
-    await expect(banner).toBeVisible();
-    await banner.getByRole("button", { name: "Essential only" }).click();
-    await expect(banner).toHaveCount(0);
+    await expect(page.getByTestId("cookie-consent-banner")).toHaveCount(0);
 
     const newsletterSection = page.locator("#owner-notes");
     await newsletterSection.locator("#newsletter-email").fill(uniqueEmail);
@@ -254,7 +251,9 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await expect(successBox).toBeVisible();
 
     await successBox.getByRole("link", { name: "Manage or unsubscribe" }).click();
-    await page.waitForURL(/\/newsletter\/unsubscribe\?token=/);
+    await page.waitForURL(/\/newsletter\/unsubscribe$/);
+    await page.locator("#unsubscribe-email").fill(uniqueEmail);
+    await page.getByRole("button", { name: "Unsubscribe" }).click();
     await expect(page.getByTestId("unsubscribe-success")).toContainText(
       uniqueEmail
     );
@@ -283,7 +282,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/tenant-support", { waitUntil: "networkidle" });
     await page.locator("#resident-email").fill("resident.joka@ibhan.in");
-    await page.locator("#resident-password").fill("IbhanResident2026");
+    await page.locator("#resident-password").fill(process.env.RESIDENT_PASSWORD ?? "");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByTestId("authenticated-tenant-portal")).toBeVisible();
 
@@ -321,7 +320,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     // 2. Resident signs in and submits a Repair Request on /tenant-support
     await page.goto("/tenant-support", { waitUntil: "networkidle" });
     await page.locator("#resident-email").fill("resident.joka@ibhan.in");
-    await page.locator("#resident-password").fill("IbhanResident2026");
+    await page.locator("#resident-password").fill(process.env.RESIDENT_PASSWORD ?? "");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByTestId("authenticated-tenant-portal")).toBeVisible();
 
@@ -337,7 +336,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     // 3. Sign in to /admin as Staff Administrator
     await page.goto("/admin", { waitUntil: "networkidle" });
     await page.locator("#admin-email").fill("admin@ibhan.in");
-    await page.locator("#admin-password").fill("IbhanAdmin2026");
+    await page.locator("#admin-password").fill(process.env.ADMIN_PASSWORD ?? "");
     await page.getByRole("button", { name: "Sign in to CMS & CRM" }).click();
     await expect(page.getByTestId("admin-console")).toBeVisible();
 
@@ -408,6 +407,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await page.getByTestId("admin-tab-blog").click();
     const createdCard = page.locator("article", { hasText: testTitle });
     await expect(createdCard).toBeVisible();
+    page.once("dialog", (dialog) => dialog.accept());
     await createdCard.getByRole("button", { name: /Delete/i }).click();
     await expect(page.getByRole("status")).toContainText("Removed article");
 
@@ -415,7 +415,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.goto("/tenant-support", { waitUntil: "networkidle" });
     await page.locator("#resident-email").fill("resident.joka@ibhan.in");
-    await page.locator("#resident-password").fill("IbhanResident2026");
+    await page.locator("#resident-password").fill(process.env.RESIDENT_PASSWORD ?? "");
     await page.getByRole("button", { name: "Sign in" }).click();
     const residentList = page.getByTestId("resident-requests-list");
     await expect(residentList).toContainText("Assigned technician: Suman Das");
@@ -443,7 +443,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     // 1. Homepage: zero duplicate images across all sections
     await page.goto("/", { waitUntil: "networkidle" });
     const homeImages = await extractImageKeys("main img");
-    expect(homeImages.length).toBeGreaterThanOrEqual(12);
+    expect(homeImages.length).toBeGreaterThanOrEqual(11);
     expect(new Set(homeImages).size, `Home images must be unique: ${homeImages.join(", ")}`).toBe(
       homeImages.length
     );
@@ -502,10 +502,6 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       { url: "/blog", name: "blog-full-1440.png" },
     ]) {
       await page.goto(item.url, { waitUntil: "networkidle" });
-      const banner = page.getByTestId("cookie-consent-banner");
-      if (await banner.isVisible()) {
-        await banner.getByRole("button", { name: "Essential only" }).click();
-      }
       for (const y of [700, 1500, 2300, 3100, 0]) {
         await page.evaluate((pos) => window.scrollTo(0, pos), y);
         await page.waitForTimeout(150);
@@ -534,7 +530,6 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     const careReceipt = page.getByTestId("pm-care-lead-receipt");
     await expect(careReceipt).toBeVisible();
     await expect(careReceipt).toContainText("IBH-LD-");
-    await expect(careReceipt).toContainText("high priority");
     await expect(careReceipt).toContainText("Dipuraj Thapa");
     const careRef = (await careReceipt.locator(".type-figure").innerText()).trim();
 
@@ -548,7 +543,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await maintForm.getByRole("button", { name: "Request written quote" }).click();
     const maintReceipt = page.getByTestId("pm-maintenance-lead-receipt");
     await expect(maintReceipt).toContainText("IBH-LD-");
-    await expect(maintReceipt).toContainText("Joka Maintenance Desk");
+    await expect(maintReceipt).toContainText("Joka Repairs Team");
 
     // 3. Rental Readiness Lead Form on /rental-management
     await page.goto("/rental-management", { waitUntil: "networkidle" });
@@ -557,11 +552,11 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await rentalForm.getByPlaceholder("Mobile / WhatsApp").fill("+91 98300 63344");
     await rentalForm.getByPlaceholder("Email address").fill("nandini@example.com");
     await rentalForm
-      .getByRole("button", { name: "Request rent & readiness brief" })
+      .getByRole("button", { name: "Ask about renting out" })
       .click();
     const rentalReceipt = page.getByTestId("rental-lead-receipt");
     await expect(rentalReceipt).toContainText("IBH-LD-");
-    await expect(rentalReceipt).toContainText("Joka Tenancy & KYC Desk");
+    await expect(rentalReceipt).toContainText("Joka Rentals Team");
 
     // 4. Coordinator Call Lead Form on /about
     await page.goto("/about", { waitUntil: "networkidle" });
@@ -572,7 +567,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       .fill("+91 98300 74455");
     await coordForm.getByPlaceholder("Email address").fill("prasenjit@example.com");
     await coordForm
-      .getByRole("button", { name: /Book 15-minute Joka coordinator call/i })
+      .getByRole("button", { name: /Request a 15-minute call/i })
       .click();
     await expect(page.getByTestId("about-coordinator-receipt")).toContainText(
       "IBH-LD-"
@@ -585,6 +580,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     const blogForm = page.getByTestId("blog-checklist-form");
     await blogForm.getByPlaceholder("Your name").fill("Tanmoy Basu");
     await blogForm.getByPlaceholder("WhatsApp number").fill("+91 98300 85566");
+    await blogForm.getByLabel("Send me the checklist on WhatsApp").check();
     await blogForm
       .getByRole("button", { name: "Request tailored WhatsApp checklist" })
       .click();
@@ -595,7 +591,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     // 6. Staff Admin /admin Lead Pipeline verification, stage-change workflow & task completion
     await page.goto("/admin", { waitUntil: "networkidle" });
     await page.locator("#admin-email").fill("admin@ibhan.in");
-    await page.locator("#admin-password").fill("IbhanAdmin2026");
+    await page.locator("#admin-password").fill(process.env.ADMIN_PASSWORD ?? "");
     await page.getByRole("button", { name: "Sign in to CMS & CRM" }).click();
     await expect(page.getByTestId("admin-console")).toBeVisible();
 

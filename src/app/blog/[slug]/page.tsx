@@ -1,8 +1,12 @@
 import { ArticleChecklistLeadForm } from "@/components/forms/leads/ArticleChecklistLeadForm";
 import { NewsletterSignupSection } from "@/components/sections/NewsletterSignupSection";
-import { SITE_CONFIG } from "@/config/site";
+import { ArticleBody } from "@/components/blog/ArticleBody";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { pageMetadata } from "@/lib/seo/metadata";
+import { articleSchema } from "@/lib/seo/structuredData";
 import { blogRepository } from "@/lib/repositories/blogRepository";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,23 +28,24 @@ export async function generateMetadata({
       title: "Article not found | Ibhan Property Management",
     };
   }
-  return {
-    title: `${post.title} | Ibhan Blog`,
+  return pageMetadata({
+    title: `${post.title} | Ibhan`,
     description: post.summary,
-    alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: {
-      title: post.title,
-      description: post.summary,
-      type: "article",
-      images: [{ url: post.coverImage, alt: post.coverAlt }],
+    path: `/blog/${post.slug}`,
+    article: {
+      image: post.coverImage,
+      imageAlt: post.coverAlt,
+      publishedAt: post.publishedAt,
+      updatedAt: post.updatedAt,
     },
-  };
+  });
 }
 
 function formatPublishedDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -60,51 +65,34 @@ async function LiveBlogArticle({
   }
 
   const related = blogRepository.listRelatedPublishedPosts(slug, 2);
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: post.title,
-    description: post.summary,
-    image: `${SITE_CONFIG.siteUrl}${post.coverImage}`,
-    datePublished: post.publishedAt,
-    dateModified: post.updatedAt,
-    author: {
-      "@type": "Organization",
-      name: post.authorName,
-    },
-    publisher: {
-      "@type": "Organization",
-      name: SITE_CONFIG.brandName,
-    },
-  };
 
   return (
     <>
       <article className="bg-[#F5F3EE] pb-16 pt-10 sm:pt-14">
         <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:px-10">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Link
-              href="/blog"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#262924] hover:text-[#3D5266]"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>All blog articles</span>
-            </Link>
-            <span className="type-eyebrow text-[#5B7186]">
-              {post.category} · {post.readTime}
-            </span>
-          </div>
+          <Breadcrumbs
+            crumbs={[
+              { label: "Home", href: "/" },
+              { label: "Blog", href: "/blog" },
+              { label: post.title },
+            ]}
+          />
 
-          <header className="mt-8 max-w-3xl">
+          <header className="max-w-3xl">
+            <p className="type-eyebrow mb-3 text-[#3D5266]">
+              {post.category} · {post.readTime}
+            </p>
             <h1 className="type-hero text-[#262924]">{post.title}</h1>
-            <p className="type-lead mt-4 text-[#52564F]">{post.summary}</p>
-            <p className="mt-4 text-sm text-[#52564F]">
+            <p className="type-lead mt-4 text-[#5C635A]">{post.summary}</p>
+            <p className="mt-4 text-sm text-[#5C635A]">
               By <span className="font-medium text-[#262924]">{post.authorName}</span> ·{" "}
               {formatPublishedDate(post.publishedAt)}
+              {post.updatedAt.slice(0, 10) > post.publishedAt.slice(0, 10) &&
+                `, updated ${formatPublishedDate(post.updatedAt)}`}
             </p>
           </header>
 
-          <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-[14px] bg-[#EAE6DD]">
+          <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-[12px] bg-[#EAE6DD]">
             <Image
               src={post.coverImage}
               alt={post.coverAlt}
@@ -115,49 +103,31 @@ async function LiveBlogArticle({
             />
           </div>
 
-          <div className="measure-prose mx-auto mt-12 space-y-10">
-            {post.bodySections.map((sec, idx) => (
-              <section key={idx} className="space-y-4">
-                {sec.heading && (
-                  <h2 className="text-2xl font-semibold text-[#262924]">
-                    {sec.heading}
-                  </h2>
-                )}
-                {sec.paragraphs.map((paragraph, pIdx) => (
-                  <p
-                    key={pIdx}
-                    className="text-[17px] leading-[1.75] text-[#1E211D]"
-                  >
-                    {paragraph}
-                  </p>
-                ))}
-              </section>
-            ))}
-          </div>
+          <ArticleBody sections={post.bodySections} />
 
           {/* Editorial Consultation & Newsletter Strip */}
-          <div className="mx-auto mt-14 max-w-[780px] rounded-[14px] border border-[#D8D3C7] bg-[#FFFFFF] p-7 sm:p-10">
-            <p className="type-eyebrow text-[#5B7186]">Local Supervision in Joka</p>
+          <div className="mx-auto mt-14 max-w-[780px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-7 sm:p-10">
+            <p className="type-eyebrow text-[#3D5266]">Ibhan in Joka</p>
             <h2 className="mt-2 text-2xl font-semibold text-[#262924]">
               Need help looking after a flat or home in Joka?
             </h2>
-            <p className="mt-2 text-base leading-[1.65] text-[#52564F]">
-              Share brief details about your apartment in Godrej Se7en, DTC
-              Southern Heights, PS The 102, or an independent home in Joka.
+            <p className="mt-2 text-base leading-[1.65] text-[#5C635A]">
+              We visit, send photos and supervise repairs you approve. Tell us
+              about your home and a named person will reply.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
                 href="/contact"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#262924] px-6 text-sm font-semibold text-[#FFFFFF] hover:bg-[#3D5266]"
               >
-                <span>Start property brief</span>
+                <span>Tell us about your home</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/property-management"
-                className="inline-flex min-h-[44px] items-center rounded-full border border-[#D8D3C7] px-6 text-sm font-semibold text-[#262924] hover:bg-[#EAE6DD]"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[#DDD9D0] px-6 text-sm font-semibold text-[#262924] hover:bg-[#EAE6DD]"
               >
-                Explore care plans
+                See property management
               </Link>
             </div>
 
@@ -167,7 +137,7 @@ async function LiveBlogArticle({
             />
           </div>
 
-          <div className="mx-auto mt-10 max-w-[780px] overflow-hidden rounded-[14px] border border-[#D8D3C7]">
+          <div className="mx-auto mt-10 max-w-[780px] overflow-hidden rounded-[12px] border border-[#DDD9D0]">
             <NewsletterSignupSection
               sourcePage={`blog:${post.slug}`}
               surface="white"
@@ -177,11 +147,11 @@ async function LiveBlogArticle({
       </article>
 
       {related.length > 0 && (
-        <section className="border-t border-[#D8D3C7] bg-[#EAE6DD]/45 py-14">
+        <section className="border-t border-[#DDD9D0] bg-[#EAE6DD]/45 py-14">
           <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:px-10">
-            <p className="type-eyebrow text-[#5B7186]">Further reading</p>
+            <p className="type-eyebrow text-[#3D5266]">Read next</p>
             <h2 className="mt-2 text-2xl font-semibold text-[#262924]">
-              More from the Ibhan Joka Blog
+              More guides for owners
             </h2>
             <div className="mt-8 grid gap-8 md:grid-cols-2">
               {related.map((item) => (
@@ -198,7 +168,7 @@ async function LiveBlogArticle({
                       className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </Link>
-                  <p className="type-eyebrow mt-4 text-[#5B7186]">
+                  <p className="type-eyebrow mt-4 text-[#3D5266]">
                     {item.category} · {item.readTime}
                   </p>
                   <h3 className="mt-1.5 text-xl font-semibold text-[#262924]">
@@ -216,10 +186,7 @@ async function LiveBlogArticle({
         </section>
       )}
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={articleSchema(post)} />
     </>
   );
 }
@@ -228,7 +195,7 @@ export default function BlogArticlePage({ params }: BlogArticlePageProps) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[1100px] px-5 py-16 text-base text-[#52564F]">
+        <div className="mx-auto max-w-[1100px] px-5 py-16 text-base text-[#5C635A]">
           Loading article...
         </div>
       }

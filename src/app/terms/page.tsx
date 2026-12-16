@@ -1,14 +1,14 @@
 import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { PageHero } from "@/components/sections/PageHero";
 import { SITE_CONFIG } from "@/config/site";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Terms of Use | Ibhan Property Management",
   description:
-    "Website terms of use for Ibhan Property Management in Joka, Kolkata.",
-  alternates: { canonical: "/terms" },
-};
+    "Terms for using the Ibhan Property Management website in Joka, Kolkata: when a service agreement starts, sample figures, and the limits of our guides.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
@@ -25,7 +25,7 @@ export default function TermsPage() {
       />
 
       <section className="bg-[#FFFFFF] py-14 sm:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <div className="measure-prose space-y-8 text-base leading-[1.65] text-[#1E211D]">
             <section className="space-y-3">
               <h2 className="text-2xl font-semibold text-[#262924]">

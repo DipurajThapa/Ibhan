@@ -1,15 +1,15 @@
 import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { PageHero } from "@/components/sections/PageHero";
 import { SITE_CONFIG } from "@/config/site";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/metadata";
 import Link from "next/link";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Privacy Notice | Ibhan Property Management",
   description:
-    "How Ibhan Property Management handles owner enquiries, resident repair requests, photos, Owner Notes subscriptions, and cookie choices.",
-  alternates: { canonical: "/privacy" },
-};
+    "How Ibhan Property Management uses and stores owner enquiries, resident repair requests, photos and Owner Notes sign-ups, and how to have them removed.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       />
 
       <section className="bg-[#FFFFFF] py-14 sm:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <div className="measure-prose space-y-8 text-base leading-[1.65] text-[#1E211D]">
             <section className="space-y-3">
               <h2 className="text-2xl font-semibold text-[#262924]">
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
                 step and assign a local coordinator.
               </p>
               <p>
-                Resident repair photos uploaded on Tenant Support are stored
+                Resident repair photos uploaded in the Resident Portal are stored
                 only to diagnose the repair and verify completion with the owner.
               </p>
             </section>
@@ -67,10 +67,9 @@ export default function PrivacyPage() {
                 3. Cookies and choices
               </h2>
               <p>
-                Essential storage keeps basic site preferences working. Optional
-                analytics cookies run only if you select Accept analytics in our
-                cookie notice, and you can change your choice at any time from
-                Cookie preferences in the footer.
+                {SITE_CONFIG.analyticsEnabled
+                  ? "Essential cookies keep residents and staff signed in. Analytics cookies run only if you accept them in our cookie notice, and you can change that choice at any time from Cookie preferences in the footer."
+                  : "We use one essential cookie, which keeps residents and staff signed in. We do not use analytics or advertising cookies."}
               </p>
             </section>
 

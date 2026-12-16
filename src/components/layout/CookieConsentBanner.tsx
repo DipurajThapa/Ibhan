@@ -116,7 +116,7 @@ export function CookieConsentBanner() {
       data-testid="cookie-consent-banner"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DDD9D0] bg-[#FFFFFF]/95 shadow-[0_-4px_16px_rgba(38,41,36,0.06)] backdrop-blur-sm"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-5 py-3 sm:px-8 lg:px-10 md:flex-row md:items-center md:justify-between">
         <p className="text-sm leading-[1.5] text-[#5C635A]">
           <strong className="font-semibold text-[#262924]">Cookies:</strong> We
           use essential cookies to run this site and, with your consent,
@@ -134,7 +134,7 @@ export function CookieConsentBanner() {
             type="button"
             disabled={saving}
             onClick={() => void saveChoice(true)}
-            className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[8px] bg-[#262924] px-4 text-sm font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60 sm:min-h-[44px]"
+            className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-full bg-[#262924] px-4 text-sm font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60 sm:min-h-[44px]"
           >
             Accept analytics
           </button>
@@ -142,7 +142,7 @@ export function CookieConsentBanner() {
             type="button"
             disabled={saving}
             onClick={() => void saveChoice(false)}
-            className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[8px] border-[1.5px] border-[#262924] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD] disabled:opacity-60 sm:min-h-[44px]"
+            className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-[#262924] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD] disabled:opacity-60 sm:min-h-[44px]"
           >
             Essential only
           </button>

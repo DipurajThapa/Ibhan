@@ -1,8 +1,8 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
+import { readJson } from "@/lib/api/readJson";
 import {
   ALLOWED_ATTACHMENT_MIMES,
-  isValidPhone,
-  normalizePhone,
+  isValidPhone, PHONE_ERROR,   normalizePhone,
 } from "@/lib/api/validation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
@@ -25,6 +25,10 @@ const ALLOWED_CATEGORIES = new Set<IssueCategory>([
 ]);
 const ALLOWED_URGENCY = new Set<RequestUrgency>(["routine", "urgent"]);
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+// A 5 MB photo grows by a third when sent as text; a little more is read so the
+// visitor gets the "photo is too large" message.
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
 export async function GET() {
   const user = await getAuthenticatedUser();
@@ -60,7 +64,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as Partial<TenantRequestPayload> & {
+    const body = (await readJson(request, MAX_BODY_BYTES)) as Partial<TenantRequestPayload> & {
       website?: string;
     };
 
@@ -75,8 +79,9 @@ export async function POST(request: Request) {
 
     const tenantName = String(body.tenantName || user.fullName).trim();
     const phone = normalizePhone(String(body.phone || user.phone));
+    // The flat comes from the account, so nobody can file a request for another home.
     const propertyReference = String(
-      body.propertyReference || user.propertyReference
+      user.propertyReference || body.propertyReference || ""
     ).trim();
     const description = String(body.description || "").trim();
 
@@ -93,14 +98,16 @@ export async function POST(request: Request) {
 
     if (!isValidPhone(phone)) {
       return NextResponse.json(
-        { ok: false, error: "Please enter a 10-digit mobile number." },
+        { ok: false, error: PHONE_ERROR },
         { status: 400 }
       );
     }
 
     let attachment: TenantAttachment | undefined;
     if (body.attachment && typeof body.attachment === "object") {
-      const sizeBytes = Number(body.attachment.sizeBytes || 0);
+      // Measure the file itself; the size the browser reports can be wrong.
+      const base64Content = String(body.attachment.base64Content || "");
+      const sizeBytes = Buffer.byteLength(base64Content, "base64");
       const mimeType = String(body.attachment.mimeType || "image/jpeg").slice(0, 80);
 
       if (sizeBytes > MAX_ATTACHMENT_BYTES) {
@@ -112,17 +119,17 @@ export async function POST(request: Request) {
 
       if (mimeType && !ALLOWED_ATTACHMENT_MIMES.has(mimeType)) {
         return NextResponse.json(
-          { ok: false, error: "Please upload a JPEG, PNG, WebP image, or PDF." },
+          { ok: false, error: "Please upload a JPEG, PNG, WebP or HEIC photo, or a PDF." },
           { status: 400 }
         );
       }
 
-      if (body.attachment.base64Content && body.attachment.fileName) {
+      if (base64Content && body.attachment.fileName) {
         attachment = {
           fileName: String(body.attachment.fileName).slice(0, 140),
           mimeType,
           sizeBytes,
-          base64Content: String(body.attachment.base64Content),
+          base64Content,
         };
       }
     }

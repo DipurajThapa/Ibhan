@@ -17,10 +17,13 @@ import {
   type TaskStatus,
 } from "@/lib/crm/types";
 import { getDb } from "@/lib/db/client";
+import { syncFormsFromLead } from "@/lib/crm/statusSync";
+import { addWorkingHoursIso } from "@/lib/crm/workingHours";
+import { mirrorToWebhook } from "@/lib/submissions/webhook";
 
-function addHoursIso(baseDate: Date, hours: number): string {
-  return new Date(baseDate.getTime() + hours * 60 * 60 * 1000).toISOString();
-}
+// Every page promises a reply in 2 working hours, so the score only sorts the queue.
+const REPLY_HOURS = 2;
+const CLOSED_NEXT_ACTION = "Closed — no further action";
 
 function parseJsonRecord(raw: unknown): Record<string, string> {
   try {
@@ -94,12 +97,11 @@ export function computeLeadScore(input: LeadCreateInput): {
 
   const priority: LeadPriority =
     score >= 75 ? "high" : score >= 50 ? "medium" : "standard";
-  const slaHours = priority === "high" ? 2 : priority === "medium" ? 4 : 24;
 
   return {
     score,
     priority,
-    slaHours,
+    slaHours: REPLY_HOURS,
     persona: inferPersona(input),
   };
 }
@@ -109,10 +111,10 @@ export function routeLeadCoordinator(
   priority: LeadPriority
 ): string {
   if (input.leadType === "maintenance_estimate") {
-    return "Joka Maintenance Desk (Field Supervision)";
+    return "Joka Repairs Team";
   }
   if (input.leadType === "rental_assessment") {
-    return "Joka Tenancy & KYC Desk";
+    return "Joka Rentals Team";
   }
   if (
     input.leadType === "nri_consultation" ||
@@ -121,7 +123,7 @@ export function routeLeadCoordinator(
   ) {
     return "Dipuraj Thapa — Senior Joka Coordinator";
   }
-  return "Ibhan Joka Owner Desk";
+  return "Joka Home Care Team";
 }
 
 function recommendServicePlan(input: LeadCreateInput): string {
@@ -147,9 +149,9 @@ function buildAutomatedTasks(
   slaHours: number,
   now: Date
 ): Array<{ title: string; taskType: string; dueAt: string }> {
-  const ackDue = addHoursIso(now, slaHours);
-  const nextDayDue = addHoursIso(now, 24);
-  const twoDayDue = addHoursIso(now, 48);
+  const ackDue = addWorkingHoursIso(now, slaHours);
+  const nextDayDue = addWorkingHoursIso(now, 24);
+  const twoDayDue = addWorkingHoursIso(now, 48);
 
   const label = LEAD_TYPE_LABELS[input.leadType] || "Owner Enquiry";
   const tasks: Array<{ title: string; taskType: string; dueAt: string }> = [
@@ -277,7 +279,7 @@ export async function captureAndAutomateLead(
   const { score, priority, slaHours, persona } = computeLeadScore(input);
   const coordinator = routeLeadCoordinator(input, priority);
   const tasks = buildAutomatedTasks(input, coordinator, slaHours, now);
-  const nextFollowUpAt = tasks[0]?.dueAt || addHoursIso(now, slaHours);
+  const nextFollowUpAt = tasks[0]?.dueAt || addWorkingHoursIso(now, slaHours);
   const nextAction = tasks[0]?.title || `Follow up with ${input.fullName}`;
   const recommendedPlan = recommendServicePlan(input);
 
@@ -393,53 +395,36 @@ export async function captureAndAutomateLead(
     nowIso
   );
 
-  // Non-blocking outbound CRM webhook mirror if configured
-  const webhookUrl =
+  // Mirror to the external CRM or Google Sheet if configured
+  mirrorToWebhook(
     process.env.CRM_WEBHOOK_URL?.trim() ||
-    process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL?.trim();
-  if (webhookUrl) {
-    try {
-      const secret = process.env.SUBMISSION_WEBHOOK_SECRET?.trim() || "";
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          secret,
-          kind: "crm_lead",
-          referenceId,
-          score,
-          priority,
-          coordinator,
-          recommendedPlan,
-          input,
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(4500),
-      });
-      if (res.ok) {
-        db.prepare("UPDATE crm_leads SET webhook_synced = 1 WHERE id = ?").run(
-          leadId
-        );
-        insertActivity.run(
-          leadId,
-          "system:webhook",
-          "webhook_dispatched",
-          "Synced lead payload to external CRM webhook",
-          "{}",
-          nowIso
-        );
-      }
-    } catch (err) {
-      console.warn(`CRM webhook mirror skipped for ${referenceId}:`, err);
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+    {
+      kind: "crm_lead",
+      referenceId,
+      receivedAt: nowIso,
+      score,
+      priority,
+      coordinator,
+      recommendedPlan,
+      input,
+    },
+    () => {
+      db.prepare("UPDATE crm_leads SET webhook_synced = 1 WHERE id = ?").run(
+        leadId
+      );
+      insertActivity.run(
+        leadId,
+        "system:webhook",
+        "webhook_dispatched",
+        "Synced lead payload to external CRM webhook",
+        "{}",
+        new Date().toISOString()
+      );
     }
-  }
+  );
 
-  const slaSummary =
-    priority === "high"
-      ? "Priority reply within 2 working hours (Mon–Sat)"
-      : priority === "medium"
-        ? "Coordinator reply within 4 working hours (Mon–Sat)"
-        : "Written response within 1 working day";
+  const slaSummary = `Reply within ${slaHours} working hours (Mon–Sat)`;
 
   const nextStep = `Assigned to ${coordinator}. ${slaSummary}.`;
   const whatsappUrl = buildWhatsAppUrl(
@@ -612,10 +597,15 @@ export const crmWorkflowRepo = {
       patch.staffNotes !== undefined
         ? patch.staffNotes.trim()
         : existing.staffNotes;
-    const nextAction =
-      patch.nextAction !== undefined
+    const isClosing = nextStage === "lost" && existing.stage !== "lost";
+    const isReopening = nextStage !== "lost" && existing.stage === "lost";
+    const nextAction = isClosing
+      ? CLOSED_NEXT_ACTION
+      : patch.nextAction !== undefined
         ? patch.nextAction.trim()
-        : existing.nextAction;
+        : isReopening
+          ? `Follow up with ${existing.fullName}`
+          : existing.nextAction;
 
     db.prepare(
       `
@@ -624,6 +614,22 @@ export const crmWorkflowRepo = {
       WHERE id = ?
     `
     ).run(nextStage, nextCoord, nextStaffNotes, nextAction, nowIso, id);
+
+    syncFormsFromLead(
+      existing.referenceId,
+      {
+        stage: nextStage !== existing.stage ? nextStage : undefined,
+        staffNotes:
+          nextStaffNotes !== existing.staffNotes ? nextStaffNotes : undefined,
+      },
+      nowIso
+    );
+
+    if (isClosing) {
+      db.prepare(
+        "UPDATE crm_follow_up_tasks SET status = 'skipped' WHERE lead_id = ? AND status = 'pending'"
+      ).run(id);
+    }
 
     const insertActivity = db.prepare(
       `
@@ -665,8 +671,11 @@ export const crmWorkflowRepo = {
       };
 
       const triggered = stageTaskMap[nextStage];
-      if (triggered) {
-        const dueAt = addHoursIso(now, triggered.hours);
+      const alreadyPending = existing.tasks.some(
+        (task) => task.status === "pending" && task.taskType === triggered?.taskType
+      );
+      if (triggered && !alreadyPending) {
+        const dueAt = addWorkingHoursIso(now, triggered.hours);
         db.prepare(
           `
           INSERT INTO crm_follow_up_tasks (
