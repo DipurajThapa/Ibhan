@@ -13,6 +13,9 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 }
 
+/** Stored for details the enquiry forms do not ask about. */
+export const NOT_ASKED = "not asked";
+
 export const PHONE_ERROR =
   "Please enter a 10-digit Indian mobile number. For a number outside India, start with + and the country code.";
 
@@ -44,6 +47,11 @@ export function isValidPhone(phone: string): boolean {
     return /^[6-9]\d{9}$/.test(digits.slice(2));
   }
   return false;
+}
+
+/** Owners are not asked where they live; a number from outside India tells us they are abroad. */
+export function locationFromPhone(phone: string): string {
+  return /^\+(?!91)/.test(phone.trim()) ? "nri" : NOT_ASKED;
 }
 
 export function sanitizeFileName(name: string): string {

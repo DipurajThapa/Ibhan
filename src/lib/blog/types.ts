@@ -41,7 +41,6 @@ export interface BlogPostInput {
   slug?: string;
   summary: string;
   category: string;
-  publishedAt?: string;
   featured?: boolean;
   status?: BlogPostStatus;
   coverImage: string;

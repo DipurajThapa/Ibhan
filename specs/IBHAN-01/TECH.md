@@ -10,17 +10,16 @@
 
 ## 2. Database Schema (`src/lib/db/schema.ts`) & Automation (`src/lib/crm/workflowEngine.ts`)
 - `users`, `sessions`: Resident (`resident.joka@ibhan.in`) & Staff Administrator (`admin@ibhan.in`) accounts seeded via `src/lib/db/seedUsers.ts`, with passwords read from `RESIDENT_PASSWORD` and `ADMIN_PASSWORD` (set in `.env.local`, never committed)
-- `crm_leads`, `crm_lead_activities`, `crm_follow_up_tasks`: Unified automated lead pipeline capturing all 5 persona-specific lead forms plus mirrored `/api/enquiries` and `/api/callbacks` leads with deterministic scoring (`0–100`), SLA prioritization (`high`/`medium`/`standard`), rule-based coordinator routing, returning-contact matching, stage-change follow-up task generation, and optional webhook dispatch
+- `crm_leads`, `crm_lead_activities`, `crm_follow_up_tasks`: Unified automated lead pipeline filled by the shared enquiry form (`EnquiryForm`), with `/api/enquiries` and `/api/callbacks` leads with deterministic scoring (`0–100`), SLA prioritization (`high`/`medium`/`standard`), rule-based coordinator routing, returning-contact matching, stage-change follow-up task generation, and optional webhook dispatch
 - `blog_posts`: Full CMS-managed editorial posts (`status` `'draft' | 'published'`, `body_json`, `cover_image`, `featured`)
 - `owner_enquiries`, `callback_requests`, `tenant_requests`: Legacy lead tables & authenticated resident repair requests (`IBH-TNT-...`, scoped to `user_id`)
-- `newsletter_subscribers`, `consent_logs`: Opt-in newsletter list and DPDP consent log
+- `newsletter_subscribers`: Opt-in newsletter list
 
 ---
 
 ## 3. API Routes (`src/app/api/`)
 - `POST /api/leads` — Unified client lead intake executing scoring, routing, task creation, and WhatsApp link generation
-- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- `GET /api/blog`, `GET /api/blog/[slug]` — Public published Blog JSON
+- `POST /api/auth/login`, `POST /api/auth/logout`
 - `GET /api/health` — Database check reporting `postsCount`
 - `GET / POST /api/tenant-requests` — Requires authenticated session (`401` unauthenticated)
 - `GET /api/admin/overview` — Staff dashboard metrics (`401`/`403` guarded)

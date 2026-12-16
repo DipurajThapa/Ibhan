@@ -1,5 +1,5 @@
 import { buildWhatsAppUrl } from "@/config/site";
-import { generateReferenceId } from "@/lib/api/validation";
+import { generateReferenceId, locationFromPhone, NOT_ASKED } from "@/lib/api/validation";
 import {
   LEAD_STAGES,
   LEAD_TYPE_LABELS,
@@ -16,7 +16,7 @@ import {
   type LeadWorkflowResult,
   type TaskStatus,
 } from "@/lib/crm/types";
-import { getDb } from "@/lib/db/client";
+import { getDb, inTransaction } from "@/lib/db/client";
 import { syncFormsFromLead } from "@/lib/crm/statusSync";
 import { addWorkingHoursIso } from "@/lib/crm/workingHours";
 import { mirrorToWebhook } from "@/lib/submissions/webhook";
@@ -41,9 +41,7 @@ function parseJsonRecord(raw: unknown): Record<string, string> {
 
 function inferPersona(input: LeadCreateInput): LeadPersona {
   if (input.persona) return input.persona;
-  if (input.ownerLocation === "nri" || input.leadType === "nri_consultation") {
-    return "nri_owner";
-  }
+  if (input.ownerLocation === "nri") return "nri_owner";
   if (input.leadType === "rental_assessment") return "landlord";
   if (input.leadType === "maintenance_estimate") return "maintenance_owner";
   return "vacant_investor";
@@ -266,15 +264,34 @@ function mapTaskRow(row: Record<string, unknown>): CrmFollowUpTask {
   };
 }
 
-export async function captureAndAutomateLead(
+/**
+ * Saves a lead with its history and follow-up tasks. `source` is the form record
+ * the lead came from, stored with it so an enquiry is never half saved.
+ */
+export function captureAndAutomateLead(
+  enquiry: LeadCreateInput,
+  source?: { referenceId: string; save: () => void }
+): LeadWorkflowResult {
+  const input = {
+    ...enquiry,
+    propertyType: enquiry.propertyType || NOT_ASKED,
+    ownerLocation: enquiry.ownerLocation || locationFromPhone(enquiry.phone),
+  };
+  const { result, mirror } = inTransaction(() => {
+    source?.save();
+    return saveLead(input, source?.referenceId ?? generateReferenceId("IBH-LD"));
+  });
+  mirror();
+  return result;
+}
+
+function saveLead(
   input: LeadCreateInput,
-  options?: { overrideReferenceId?: string }
-): Promise<LeadWorkflowResult> {
+  referenceId: string
+): { result: LeadWorkflowResult; mirror: () => void } {
   const db = getDb();
   const now = new Date();
   const nowIso = now.toISOString();
-  const referenceId =
-    options?.overrideReferenceId || generateReferenceId("IBH-LD");
 
   const { score, priority, slaHours, persona } = computeLeadScore(input);
   const coordinator = routeLeadCoordinator(input, priority);
@@ -319,9 +336,9 @@ export async function captureAndAutomateLead(
       cleanPhone,
       cleanEmail,
       input.locality.trim(),
-      (input.propertyType || "apartment").trim(),
+      (input.propertyType || "").trim(),
       (input.configuration || "").trim(),
-      (input.ownerLocation || "kolkata").trim(),
+      (input.ownerLocation || "").trim(),
       input.urgency || "routine",
       JSON.stringify(input.metadata || {}),
       (input.notes || "").trim(),
@@ -396,7 +413,7 @@ export async function captureAndAutomateLead(
   );
 
   // Mirror to the external CRM or Google Sheet if configured
-  mirrorToWebhook(
+  const mirror = () => mirrorToWebhook(
     process.env.CRM_WEBHOOK_URL?.trim() ||
       process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
     {
@@ -424,27 +441,21 @@ export async function captureAndAutomateLead(
     }
   );
 
-  const slaSummary = `Reply within ${slaHours} working hours (Mon–Sat)`;
+  const slaSummary = `We reply within ${slaHours} working hours, Monday to Saturday`;
 
-  const nextStep = `Assigned to ${coordinator}. ${slaSummary}.`;
   const whatsappUrl = buildWhatsAppUrl(
-    `Hello Ibhan Property Management (Ref: ${referenceId}), I submitted a ${LEAD_TYPE_LABELS[input.leadType]} for ${input.locality}. Name: ${input.fullName}.`
+    `Hello Ibhan Property Management. I am ${input.fullName} and I sent you a request from the website (${input.locality}). My reference is ${referenceId}.`
   );
 
   return {
-    ok: true,
-    referenceId,
-    leadId,
-    leadScore: score,
-    priority,
-    stage: "new",
-    assignedCoordinator: coordinator,
-    slaSummary,
-    nextStep,
-    recommendedPlan,
-    whatsappUrl,
-    automatedTasksCount: tasks.length,
-    receivedAt: nowIso,
+    result: {
+      ok: true,
+      referenceId,
+      assignedCoordinator: coordinator,
+      slaSummary,
+      whatsappUrl,
+    },
+    mirror,
   };
 }
 
@@ -490,48 +501,11 @@ export const crmWorkflowRepo = {
     };
   },
 
-  listLeads(filters?: {
-    stage?: string;
-    priority?: string;
-    leadType?: string;
-    query?: string;
-  }): CrmLeadDetail[] {
+  listLeads(): CrmLeadDetail[] {
     const db = getDb();
-    const conditions: string[] = [];
-    const params: unknown[] = [];
-
-    if (filters?.stage && filters.stage !== "all") {
-      conditions.push("stage = ?");
-      params.push(filters.stage);
-    }
-    if (filters?.priority && filters.priority !== "all") {
-      conditions.push("priority = ?");
-      params.push(filters.priority);
-    }
-    if (filters?.leadType && filters.leadType !== "all") {
-      conditions.push("lead_type = ?");
-      params.push(filters.leadType);
-    }
-    const q = filters?.query?.trim();
-    if (q) {
-      conditions.push(
-        "(LOWER(full_name) LIKE ? OR LOWER(reference_id) LIKE ? OR LOWER(locality) LIKE ? OR LOWER(phone) LIKE ? OR LOWER(email) LIKE ?)"
-      );
-      const pattern = `%${q.toLowerCase()}%`;
-      params.push(pattern, pattern, pattern, pattern, pattern);
-    }
-
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = db
-      .prepare(
-        `
-        SELECT *
-        FROM crm_leads
-        ${where}
-        ORDER BY created_at DESC, id DESC
-      `
-      )
-      .all(...params);
+      .prepare("SELECT * FROM crm_leads ORDER BY created_at DESC, id DESC")
+      .all();
 
     const allActivities = db
       .prepare("SELECT * FROM crm_lead_activities ORDER BY created_at DESC, id DESC")
@@ -721,20 +695,18 @@ export const crmWorkflowRepo = {
     return this.getLeadDetail(id);
   },
 
-  listTasks(status?: string): CrmFollowUpTask[] {
+  listTasks(): CrmFollowUpTask[] {
     const db = getDb();
-    const filter = status && status !== "all" ? "WHERE t.status = ?" : "";
     const rows = db
       .prepare(
         `
         SELECT t.*, l.reference_id AS lead_reference_id, l.full_name AS lead_full_name, l.locality AS lead_locality
         FROM crm_follow_up_tasks t
         JOIN crm_leads l ON l.id = t.lead_id
-        ${filter}
         ORDER BY CASE WHEN t.status = 'pending' THEN 0 ELSE 1 END, t.due_at ASC, t.id DESC
       `
       )
-      .all(...(filter ? [status] : []));
+      .all();
     return rows.map(mapTaskRow);
   },
 

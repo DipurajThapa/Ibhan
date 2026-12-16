@@ -5,6 +5,7 @@ import type {
   BlogPostStatus,
   BlogPostSummary,
 } from "@/lib/blog/types";
+import { cleanSections } from "@/lib/blog/sections";
 import { getDb } from "@/lib/db/client";
 
 const WORDS_PER_MINUTE = 200;
@@ -37,16 +38,7 @@ function estimateReadTime(
 
 function parseSections(raw: unknown): BlogPostSection[] {
   try {
-    const parsed = JSON.parse(String(raw || "[]"));
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => ({
-        heading: String(item?.heading || "").trim(),
-        paragraphs: Array.isArray(item?.paragraphs)
-          ? item.paragraphs.map((p: unknown) => String(p || "").trim()).filter(Boolean)
-          : [],
-      }))
-      .filter((s) => s.heading || s.paragraphs.length > 0);
+    return cleanSections(JSON.parse(String(raw || "[]")));
   } catch {
     return [];
   }
@@ -105,34 +97,19 @@ export const blogRepository = {
     return Number(row?.total || 0);
   },
 
-  listPublishedPosts(options?: {
-    category?: string;
-    query?: string;
-    limit?: number;
-  }): BlogPostSummary[] {
+  /** Another public article with this headline would compete with it in search. */
+  hasPublishedTitle(title: string, excludeId = 0): boolean {
+    return Boolean(
+      getDb()
+        .prepare(
+          "SELECT id FROM blog_posts WHERE LOWER(title) = LOWER(?) AND id != ? AND status = 'published' LIMIT 1"
+        )
+        .get(title.trim(), excludeId)
+    );
+  },
+
+  listPublishedPosts(limit = -1): BlogPostSummary[] {
     const db = getDb();
-    const conditions: string[] = ["status = 'published'"];
-    const params: unknown[] = [];
-
-    const category = options?.category?.trim();
-    if (category && category !== "all") {
-      conditions.push("category = ?");
-      params.push(category);
-    }
-
-    const q = options?.query?.trim();
-    if (q) {
-      conditions.push(
-        "(LOWER(title) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(category) LIKE ?)"
-      );
-      const pattern = `%${q.toLowerCase()}%`;
-      params.push(pattern, pattern, pattern);
-    }
-
-    const limitClause =
-      typeof options?.limit === "number" && options.limit > 0
-        ? `LIMIT ${Math.floor(options.limit)}`
-        : "";
 
     const rows = db
       .prepare(
@@ -140,12 +117,12 @@ export const blogRepository = {
         SELECT id, slug, title, summary, category, published_at,
                featured, status, cover_image, cover_alt, author_name, body_json, updated_at
         FROM blog_posts
-        WHERE ${conditions.join(" AND ")}
+        WHERE status = 'published'
         ORDER BY featured DESC, published_at DESC, id DESC
-        ${limitClause}
+        LIMIT ?
       `
       )
-      .all(...params);
+      .all(limit);
 
     return rows.map(mapSummary);
   },
@@ -239,16 +216,9 @@ export const blogRepository = {
   createPostAdmin(input: BlogPostInput): BlogPostDetail {
     const db = getDb();
     const now = new Date().toISOString();
-    const cleanSections = input.bodySections
-      .map((s) => ({
-        heading: s.heading.trim(),
-        paragraphs: s.paragraphs.map((p) => p.trim()).filter(Boolean),
-      }))
-      .filter((s) => s.heading || s.paragraphs.length > 0);
 
     const slug = ensureUniqueSlug(input.slug?.trim() || input.title);
     const status: BlogPostStatus = input.status === "draft" ? "draft" : "published";
-    const publishedAt = input.publishedAt?.trim() || now;
 
     const info = db
       .prepare(
@@ -266,13 +236,13 @@ export const blogRepository = {
         input.summary.trim(),
         input.category.trim(),
         "",
-        publishedAt,
+        now,
         input.featured ? 1 : 0,
         status,
         input.coverImage.trim(),
         input.coverAlt?.trim() || input.title.trim(),
         input.authorName?.trim() || "Ibhan Property Management",
-        JSON.stringify(cleanSections),
+        JSON.stringify(input.bodySections),
         now,
         now
       );
@@ -293,23 +263,18 @@ export const blogRepository = {
 
     const db = getDb();
     const now = new Date().toISOString();
-    const nextSections = patch.bodySections
-      ? patch.bodySections
-          .map((s) => ({
-            heading: s.heading.trim(),
-            paragraphs: s.paragraphs.map((p) => p.trim()).filter(Boolean),
-          }))
-          .filter((s) => s.heading || s.paragraphs.length > 0)
-      : existing.bodySections;
-
-    const nextTitle =
-      patch.title !== undefined ? patch.title.trim() : existing.title;
-    const nextSummary =
-      patch.summary !== undefined ? patch.summary.trim() : existing.summary;
-    const nextSlug =
-      patch.slug !== undefined && patch.slug.trim()
+    const next = {
+      slug: patch.slug?.trim()
         ? ensureUniqueSlug(patch.slug.trim(), id)
-        : existing.slug;
+        : existing.slug,
+      title: patch.title?.trim() || existing.title,
+      summary: patch.summary?.trim() || existing.summary,
+      category: patch.category?.trim() || existing.category,
+      coverImage: patch.coverImage?.trim() || existing.coverImage,
+      coverAlt: patch.coverAlt?.trim() || existing.coverAlt,
+      authorName: patch.authorName?.trim() || existing.authorName,
+      bodySections: patch.bodySections ?? existing.bodySections,
+    };
     const nextStatus: BlogPostStatus =
       patch.status === "draft" || patch.status === "published"
         ? patch.status
@@ -321,36 +286,32 @@ export const blogRepository = {
       nextStatus === "published" &&
       existing.publishedAt === existing.createdAt;
 
+    // Search engines trust this date only if it moves when the words do.
+    const contentChanged = (Object.keys(next) as Array<keyof typeof next>).some(
+      (key) => JSON.stringify(next[key]) !== JSON.stringify(existing[key])
+    );
+
     db.prepare(
       `
       UPDATE blog_posts SET
-        slug = ?,
-        title = ?,
-        summary = ?,
-        category = ?,
-        published_at = ?,
-        featured = ?,
-        status = ?,
-        cover_image = ?,
-        cover_alt = ?,
-        author_name = ?,
-        body_json = ?,
-        updated_at = ?
+        slug = ?, title = ?, summary = ?, category = ?, published_at = ?,
+        featured = ?, status = ?, cover_image = ?, cover_alt = ?,
+        author_name = ?, body_json = ?, updated_at = ?
       WHERE id = ?
     `
     ).run(
-      nextSlug,
-      nextTitle,
-      nextSummary,
-      patch.category?.trim() || existing.category,
-      patch.publishedAt?.trim() || (firstPublish ? now : existing.publishedAt),
-      patch.featured !== undefined ? (patch.featured ? 1 : 0) : existing.featured ? 1 : 0,
+      next.slug,
+      next.title,
+      next.summary,
+      next.category,
+      firstPublish ? now : existing.publishedAt,
+      (patch.featured ?? existing.featured) ? 1 : 0,
       nextStatus,
-      patch.coverImage?.trim() || existing.coverImage,
-      patch.coverAlt?.trim() || existing.coverAlt,
-      patch.authorName?.trim() || existing.authorName,
-      JSON.stringify(nextSections),
-      now,
+      next.coverImage,
+      next.coverAlt,
+      next.authorName,
+      JSON.stringify(next.bodySections),
+      contentChanged || firstPublish ? now : existing.updatedAt,
       id
     );
 

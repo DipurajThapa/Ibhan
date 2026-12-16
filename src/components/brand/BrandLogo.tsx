@@ -1,6 +1,32 @@
-import { MEDIA_ASSETS } from "@/config/media";
 import Image from "next/image";
 import Link from "next/link";
+
+const LOGOS = {
+  logoDarkFull: {
+    src: "/brand/ibhan_logo_dark.svg",
+    alt: "Ibhan Property Management",
+    width: 1237,
+    height: 567,
+  },
+  logoLightFull: {
+    src: "/brand/ibhan_logo_light.svg",
+    alt: "Ibhan Property Management",
+    width: 1237,
+    height: 567,
+  },
+  wordmarkDark: {
+    src: "/brand/ibhan_wordmark_dark.svg",
+    alt: "Ibhan Property Management",
+    width: 1237,
+    height: 437,
+  },
+  wordmarkLight: {
+    src: "/brand/ibhan_wordmark_light.svg",
+    alt: "Ibhan Property Management",
+    width: 1237,
+    height: 437,
+  },
+};
 
 interface BrandLogoProps {
   tone?: "light" | "dark";
@@ -19,9 +45,9 @@ export function BrandLogo({
   className = "",
 }: BrandLogoProps) {
   const fullLogo =
-    tone === "dark" ? MEDIA_ASSETS.logoDarkFull : MEDIA_ASSETS.logoLightFull;
+    tone === "dark" ? LOGOS.logoDarkFull : LOGOS.logoLightFull;
   const wordmark =
-    tone === "dark" ? MEDIA_ASSETS.wordmarkDark : MEDIA_ASSETS.wordmarkLight;
+    tone === "dark" ? LOGOS.wordmarkDark : LOGOS.wordmarkLight;
 
   if (variant === "footer") {
     return (

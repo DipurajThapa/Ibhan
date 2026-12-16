@@ -1,5 +1,7 @@
 "use client";
 
+import { focusOnMount } from "@/components/forms/focusOnMount";
+import { postJson } from "@/lib/api/postJson";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -58,15 +60,7 @@ export function UnsubscribeClient() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/newsletter/unsubscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Could not process your request.");
-      }
+      const data = await postJson<{ message: string }>("/api/newsletter/unsubscribe", { email: email.trim() }, "Could not process your request.");
       setStatusMessage(data.message);
     } catch (err) {
       setErrorMessage(
@@ -79,7 +73,7 @@ export function UnsubscribeClient() {
 
   if (loading) {
     return (
-      <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">
+      <div className="max-w-[720px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">
         Updating your Owner Notes preference...
       </div>
     );
@@ -89,12 +83,16 @@ export function UnsubscribeClient() {
     return (
       <div
         data-testid="unsubscribe-success"
-        className="rounded-[12px] border border-[#3D7A5A]/40 bg-[#FFFFFF] p-6 sm:p-8"
+        className="max-w-[720px] rounded-[12px] border border-[#3D7A5A]/40 bg-[#FFFFFF] p-6 sm:p-8"
       >
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#ECF2EE] text-[#2F6248]">
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-2xl font-semibold text-[#262924]">
+        <h2
+          ref={focusOnMount}
+          tabIndex={-1}
+          className="mt-4 text-2xl font-semibold text-[#262924] outline-none"
+        >
           Preferences updated.
         </h2>
         <p className="measure-prose mt-2 text-base leading-[1.65] text-[#1E211D]">
@@ -121,7 +119,7 @@ export function UnsubscribeClient() {
   return (
     <form
       onSubmit={handleEmailUnsubscribe}
-      className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8"
+      className="max-w-[720px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8"
     >
       <h2 className="text-xl font-semibold text-[#262924]">
         Unsubscribe from Owner Notes
@@ -144,7 +142,7 @@ export function UnsubscribeClient() {
       <div className="mt-5">
         <label
           htmlFor="unsubscribe-email"
-          className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+          className="field-label"
         >
           Email address
         </label>
@@ -155,7 +153,7 @@ export function UnsubscribeClient() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="name@example.com"
-          className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
+          className="field"
         />
       </div>
 

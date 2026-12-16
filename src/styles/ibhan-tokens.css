@@ -46,9 +46,3 @@
   --focus-ring: 2px solid #5B7186;
   --target-min: 44px;
 }
-[data-theme="dark"] {
-  --surface-canvas: #262924; --surface-card: #2F332D; --surface-subtle: #373B34;
-  --text-primary: #F5F3EE; --text-secondary: #B8BDB3;
-  --border-subtle: #444A41; --border-strong: #7A8175;
-  --ibhan-secondary: #8FA3B5; --ibhan-accent: #E09F3E; --focus-ring: 2px solid #8FA3B5;
-}

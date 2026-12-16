@@ -1,7 +1,6 @@
 "use client";
 
 import { MEDIA_ASSETS } from "@/config/media";
-import { HOME_PILLARS } from "@/data/services";
 import { Camera, Check, FileCheck2, ReceiptText } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
@@ -23,11 +22,10 @@ export function EditorialStatement() {
     useState<(typeof PROOF_TABS)[number]["id"]>("visit");
 
   return (
-    <section className="bg-[#262924] py-16 text-[#F5F3EE] sm:py-24 lg:py-28">
+    <section className="bg-[#262924] py-14 text-[#F5F3EE] sm:py-20">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div>
-          <p className="type-eyebrow text-[#8FA3B5]">Sample reports</p>
-          <h2 className="type-section mt-3 text-[#F5F3EE]">
+          <h2 className="type-section text-[#F5F3EE]">
             What you receive every month
           </h2>
           <p className="measure-prose mt-3 text-base leading-[1.65] text-[#B8BDB3]">
@@ -202,7 +200,7 @@ export function EditorialStatement() {
 
                   <div className="mt-3 flex items-baseline justify-between border-t border-[#767D73] pt-3">
                     <span className="text-sm font-medium text-[#5C635A]">
-                      Repair and fee to pay Ibhan (sample figures, not our price list)
+                      Repair and fee to pay (sample figures, not our price list)
                     </span>
                     <span className="type-figure text-2xl font-semibold text-[#262924]">
                       ₹4,700.00
@@ -212,20 +210,6 @@ export function EditorialStatement() {
               )}
             </div>
           </div>
-        </div>
-
-        <div className="mt-14 grid gap-8 border-t border-[#444A41] pt-10 sm:grid-cols-2 lg:grid-cols-4">
-          {HOME_PILLARS.map((pillar) => (
-            <div key={pillar.title} className="space-y-2">
-              <p className="type-eyebrow text-[#E09F3E]">{pillar.label}</p>
-              <h3 className="text-xl font-semibold text-[#F5F3EE]">
-                {pillar.title}
-              </h3>
-              <p className="text-base leading-[1.6] text-[#B8BDB3]">
-                {pillar.description}
-              </p>
-            </div>
-          ))}
         </div>
       </div>
     </section>

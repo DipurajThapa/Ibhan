@@ -34,17 +34,15 @@ export default function TenantSupportPage() {
           { label: "Home", href: "/" },
           { label: "Resident Portal" },
         ]}
-        eyebrow="Resident Support"
-        titlePlain="Something need attention?"
-        titleItalic="Sign in to log it."
+        title="Something need attention? Sign in to log it."
         intro="For current residents living in Ibhan-managed homes in Joka. Sign in to submit repair requests and view live updates."
       />
 
-      <section className="bg-[#F5F3EE] py-14 sm:py-20">
+      <section className="bg-[#F5F3EE] pb-14 sm:pb-20">
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <Suspense
             fallback={
-              <div className="mx-auto max-w-[540px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">
+              <div className="max-w-[540px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">
                 Checking resident session...
               </div>
             }

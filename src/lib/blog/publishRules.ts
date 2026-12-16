@@ -4,6 +4,9 @@ export const TITLE_MAX = 65;
 export const SUMMARY_MIN = 70;
 export const SUMMARY_MAX = 165;
 
+export const DUPLICATE_TITLE_ERROR =
+  "Another public article already has this headline. Please change it so readers and search engines can tell them apart.";
+
 type Publishable = Pick<BlogPostInput, "title" | "slug" | "summary" | "coverAlt">;
 
 /**

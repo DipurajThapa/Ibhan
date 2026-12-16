@@ -23,55 +23,20 @@ export interface ServiceFaq {
 }
 
 export interface ServiceDefinition {
-  slug: "property-management" | "rental-management" | "maintenance";
-  href: string;
-  seoTitle: string;
-  seoDescription: string;
-  eyebrow: string;
-  titlePlain: string;
-  titleItalic: string;
-  intro: string;
   matrix: ServiceMatrixSection;
   faqs: ServiceFaq[];
 }
-
-export const HOME_PILLARS = [
-  {
-    label: "Joka-based",
-    title: "Local supervision",
-    description:
-      "We work in Godrej Se7en, DTC Southern Heights, PS The 102 and the rest of Joka.",
-  },
-  {
-    label: "Photo-backed",
-    title: "Documented visits",
-    description:
-      "Dated room and electricity meter photos after every visit.",
-  },
-  {
-    label: "Pre-approved",
-    title: "No surprise costs",
-    description:
-      "A written quote comes first. Work starts only after you approve it.",
-  },
-  {
-    label: "1 contact",
-    title: "Clear channels",
-    description:
-      "One named person for owners, and a sign-in portal where tenants report repairs.",
-  },
-] as const;
 
 export const HOME_FAQS: ServiceFaq[] = [
   {
     question: "I bought a flat in Godrej Se7en, DTC Southern Heights, or PS The 102 and left it closed. Can you manage it?",
     answer:
-      "Yes. We run scheduled physical visits to air the rooms, run taps and flushes, check for monsoon seepage, record the electricity meter, and coordinate with your housing society.",
+      "Yes. We visit on agreed days to air the rooms, run the taps and flushes, look for damp, photograph the electricity meter and deal with the society office.",
   },
   {
     question: "Who pays for repairs and spare parts?",
     answer:
-      "Your plan covers scheduled inspections and vendor supervision. Actual technician labour, parts, utility bills, and society dues are settled by the owner only after you approve our written quote.",
+      "You do, after you approve our written quote. Your monthly fee covers the visits and our time supervising the work. Labour, parts, electricity and society bills are separate.",
   },
   {
     question: "How do you verify tenants before handover?",
@@ -87,25 +52,21 @@ export const HOME_FAQS: ServiceFaq[] = [
 
 export const PROCESS_STEPS = [
   {
-    number: "01",
     title: "We walk through the flat",
     description:
       "We photograph every room, note the electricity meter reading and list anything that needs fixing.",
   },
   {
-    number: "02",
     title: "You agree the scope",
     description:
       "We write down what is included and the fee. You hand over keys and a letter for the society gate.",
   },
   {
-    number: "03",
     title: "We visit and supervise",
     description:
       "We make the visits, show the flat to tenants and stay with technicians, so you do not have to travel.",
   },
   {
-    number: "04",
     title: "You get a monthly report",
     description:
       "Visit photos, the meter reading, rent received and repair bills, all in one place.",
@@ -118,7 +79,7 @@ export const COVERAGE_ZONES = [
     detail: "2 and 3 BHK flats, vacant or lived in, looked after inside Godrej Se7en.",
   },
   {
-    name: "DTC Southern Heights",
+    name: "DTC Southern Heights, Joka",
     detail: "Regular visits, rental handovers and society paperwork near IIM Joka.",
   },
   {
@@ -126,23 +87,16 @@ export const COVERAGE_ZONES = [
     detail: "Getting flats ready, finding tenants and monsoon checks close to Joka Metro.",
   },
   {
-    name: "IIM Joka & Independent Homes",
+    name: "Independent houses",
     detail: "Houses and flats in Diamond Park and nearby parts of Joka.",
   },
 ] as const;
 
-export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition> = {
+export const SERVICES_DATA: Record<
+  "property-management" | "rental-management" | "maintenance",
+  ServiceDefinition
+> = {
   "property-management": {
-    slug: "property-management",
-    href: "/property-management",
-    seoTitle: "Vacant Flat Care and Home Repairs in Joka | Ibhan",
-    seoDescription:
-      "Scheduled visits, bill tracking, society coordination and supervised repairs for vacant flats and family homes in Joka, Kolkata.",
-    eyebrow: "Property Management",
-    titlePlain: "Steady care for vacant and",
-    titleItalic: "occupied homes",
-    intro:
-      "Designed for outstation, NRI, and local homeowners in Joka who want their apartment or independent house inspected, ventilated, and looked after without relying on ad-hoc favours.",
     matrix: {
       included: {
         summary: "Covered by your monthly management fee.",
@@ -157,10 +111,10 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
       costsExtra: {
         summary: "Quoted before any money is spent.",
         items: [
-          "Actual utility bills, municipal property tax, and society maintenance charges",
-          "Deep cleaning, pest control, appliance servicing, or plumbing/electrical repairs",
-          "Emergency or unscheduled site visits outside the agreed inspection calendar",
-          "Courier, notarisation, or physical document runs outside South Kolkata",
+          "Electricity, water and society bills, and property tax",
+          "Deep cleaning, pest control, appliance servicing and repairs",
+          "Emergency visits, or visits outside the agreed days",
+          "Courier, notary and document trips outside South Kolkata",
         ],
       },
       howItWorks: {
@@ -169,32 +123,32 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
           {
             title: "First inspection",
             detail:
-              "We record room-by-room photos, meter readings, key count, and existing fixtures.",
+              "We photograph every room and note the meter reading, the keys and what is in the flat.",
           },
           {
-            title: "Visit schedule and spending limit",
+            title: "Visit schedule and approvals",
             detail:
-              "You choose monthly or two-weekly visits and set a limit for small purchases.",
+              "You choose monthly or two-weekly visits and tell us how you want to approve costs.",
           },
           {
             title: "Regular visits",
             detail:
-              "Our coordinator visits on schedule, airs out rooms, checks locks/windows, and verifies bills.",
+              "We come on the agreed day, air the rooms, check locks and windows, and look at the bills.",
           },
           {
             title: "Written photo report",
             detail:
-              "You receive a concise summary after every visit highlighting status and any recommended upkeep.",
+              "After every visit you get dated photos and a short note on anything that needs attention.",
           },
         ],
       },
       ownerProvides: {
         summary: "What we need from you to start.",
         items: [
-          "One working set of entrance, balcony, and letterbox keys",
-          "Written authorisation letter for the housing society / RWA gate access",
-          "A recent electricity bill and society maintenance account details",
-          "Emergency contact preferences and clear approval rules for repairs",
+          "One set of keys for the entrance, balcony and letterbox",
+          "A letter that lets us in at the society gate",
+          "A recent electricity bill and your society account details",
+          "Who to call in an emergency, and who approves repairs",
         ],
       },
     },
@@ -222,25 +176,15 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
     ],
   },
   "rental-management": {
-    slug: "rental-management",
-    href: "/rental-management",
-    seoTitle: "Rental Management in Joka, Kolkata | Ibhan",
-    seoDescription:
-      "Rent out your Joka flat without being there. We arrange viewings, tenant papers, handover photos and rent follow-up. You choose the tenant.",
-    eyebrow: "Rental Management",
-    titlePlain: "Rental management for",
-    titleItalic: "flats in Joka",
-    intro:
-      "We show the flat, collect tenant papers, record the handover and deal with day-to-day questions until the agreement ends. You pick the tenant and set the terms.",
     matrix: {
       included: {
-        summary: "Finding a tenant, handover and day-to-day follow-up.",
+        summary: "Viewings, handover and day-to-day follow-up.",
         items: [
-          "Rental readiness walkthrough and photography before listing the home",
-          "Coordinating accompanied viewings for shortlisted residential prospects",
-          "Collecting tenant KYC documents and coordinating police verification paperwork",
-          "Room-by-room move-in and move-out condition inventory with photos",
-          "Monthly rent follow-up reminders, deposit tracking, and renewal timeline alerts",
+          "A walk through the flat and photos before it is listed",
+          "Viewings, with one of us present each time",
+          "Tenant ID papers and the police verification form",
+          "A photo record of each room at move-in and move-out",
+          "Monthly rent reminders, a deposit record and notice before renewal",
           "A Resident Portal where the tenant reports repairs and follows progress",
         ],
       },
@@ -248,8 +192,8 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
         summary: "Paid to third parties, or agreed with you first.",
         items: [
           "Stamp duty, registration and lawyer's fees for the rental agreement",
-          "Society move-in/move-out shifting fees or refundable association charges",
-          "Pre-tenancy painting, deep cleaning, or fixture replacement before handover",
+          "Society charges for moving in or out",
+          "Painting, deep cleaning or new fittings before handover",
           "Tenant placement fee when Ibhan finds a new tenant, agreed with you first",
         ],
       },
@@ -259,17 +203,17 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
           {
             title: "Getting the flat ready",
             detail:
-              "We inspect appliances, locks, and paint condition so the home is documented before viewings.",
+              "We check appliances, locks and paint, and tell you which small repairs are worth doing.",
           },
           {
             title: "Viewings and your decision",
             detail:
-              "We share verified prospect profiles and employment details; you always make the final selection.",
+              "We send you each interested tenant's ID and work details. You make the final choice.",
           },
           {
-            title: "Agreement & inventory handover",
+            title: "Agreement and handover",
             detail:
-              "Once the agreement is signed and the police form is filed, we record meter readings and inventory photos.",
+              "Once the agreement is signed and the police form is filed, we note the meter reading and photograph every room.",
           },
           {
             title: "While the tenant lives there",
@@ -281,10 +225,10 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
       ownerProvides: {
         summary: "What we need before a tenant moves in.",
         items: [
-          "Proof of ownership or authority to let (e.g., registered deed extract / tax receipt)",
-          "Preferred rent range, security deposit terms, and house rules (family/bachelor/pet policy)",
-          "Signed agreement approval and society no-objection / tenant intimation forms",
-          "Bank account details for direct tenant rent transfers",
+          "Proof that you own the flat or may let it, such as the deed or a tax receipt",
+          "The rent and deposit you want, and any house rules",
+          "Your signature on the agreement and the society's tenant forms",
+          "The bank account the rent should go to",
         ],
       },
     },
@@ -307,7 +251,7 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
       {
         question: "Who approves the tenant before the agreement is signed?",
         answer:
-          "Always the property owner. We conduct site viewings and compile KYC documents, then present shortlisted applicants for your decision.",
+          "Always you. We show the flat, collect ID and work papers, and send you the details so that you can decide.",
       },
       {
         question: "How do tenants request repairs during the lease?",
@@ -317,68 +261,58 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
     ],
   },
   maintenance: {
-    slug: "maintenance",
-    href: "/property-management#maintenance",
-    seoTitle: "Property Maintenance & Repair Services in Joka",
-    seoDescription:
-      "Preventive property maintenance and supervised repair coordination in Joka, Kolkata. Plumber, electrician, seepage checks, and photo-verified completion.",
-    eyebrow: "Maintenance & Repairs",
-    titlePlain: "Supervised upkeep with",
-    titleItalic: "pre-approved quotes",
-    intro:
-      "Managing a plumber, electrician, or waterproofing contractor from another city—or even across Kolkata—usually means chasing schedules and guessing outcomes. We inspect the fault, gather clear estimates, supervise the work, and verify completion.",
     matrix: {
       included: {
         summary: "Finding, supervising and checking the work.",
         items: [
           "A first visit to look at the problem",
-          "Sourcing itemised labour and material estimates from local technicians",
-          "On-site supervision during repair hours so keys are never left unattended",
-          "Before-and-after photographic verification of completed work",
-          "Seasonal pre-monsoon checks (balcony drains, window seals, terrace outlets)",
+          "Itemised quotes for labour and parts from local technicians",
+          "One of us in the flat while the work is done",
+          "Photos before and after the repair",
+          "A check of balcony drains, window seals and terrace outlets before the monsoon",
         ],
       },
       costsExtra: {
         summary: "The repair itself, parts and specialist contractors.",
         items: [
-          "Technician labour charges, plumbing fittings, electrical spares, and hardware",
-          "Major civil work, terrace waterproofing, exterior painting, or full AC overhauls",
-          "Manufacturer-authorised appliance service fees (e.g., geyser, chimney, split AC PCB)",
-          "Specialist emergency call-outs outside standard daytime hours",
+          "The technician's labour, fittings and spare parts",
+          "Larger jobs such as waterproofing, outside painting or a full AC overhaul",
+          "Service fees charged by the maker of a geyser, chimney or AC",
+          "Emergency call-outs outside daytime hours",
         ],
       },
       howItWorks: {
         summary: "No paid work starts until you have seen the price.",
         steps: [
           {
-            title: "Issue noted and inspected",
+            title: "We look at the fault",
             detail:
               "Found on a visit, or reported by you or your tenant.",
           },
           {
-            title: "Written estimate shared",
+            title: "You get a written quote",
             detail:
-              "We send photos of the fault along with a clear cost breakdown for your approval.",
+              "We send photos of the fault and what each part of the repair costs.",
           },
           {
-            title: "Supervised execution",
+            title: "We stay while it is fixed",
             detail:
-              "Our coordinator grants access, oversees workmanship, and checks parts replaced.",
+              "We let the technician in, watch the work and check the parts that were replaced.",
           },
           {
-            title: "Completion photos & invoice",
+            title: "You see the result",
             detail:
-              "You receive after-repair photographs and the vendor bill for your property record.",
+              "We send photos of the finished repair and the technician's bill.",
           },
         ],
       },
       ownerProvides: {
         summary: "What keeps a repair moving.",
         items: [
-          "Written approval (WhatsApp or email) before any quoted repair is scheduled",
+          "Your approval of the quote, by WhatsApp or email",
           "Payment for approved repairs on time, or a small sum set aside in advance for minor ones",
-          "Warranty cards or AMC details if specific appliances are still under manufacturer cover",
-          "Society repair permission where building rules require advance notice (e.g., drilling or seepage work)",
+          "Warranty cards for appliances still under cover",
+          "Society permission where the rules ask for it, for example before drilling",
         ],
       },
     },
@@ -386,17 +320,12 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
       {
         question: "Do you carry out major structural renovations?",
         answer:
-          "Our core focus is residential maintenance, preventive upkeep, and everyday repairs (plumbing, electrical, carpentry, seepage, painting touch-ups). For full renovations, we can discuss scope separately or coordinate cleanly around existing plans.",
+          "Our main work is everyday repairs: plumbing, electrical, carpentry, damp and painting touch-ups. For a full renovation, talk to us first and we will tell you whether we can help.",
       },
       {
         question: "Will you start a repair without asking me first?",
         answer:
           "No. The one exception is shutting off water or power to stop a leak or an electrical danger, and we contact you straight away.",
-      },
-      {
-        question: "Can I use maintenance coordination without a full rental plan?",
-        answer:
-          "Yes. Owners of vacant or self-occupied family homes in Joka can engage Ibhan specifically for periodic preventive checks and supervised repairs.",
       },
     ],
   },
@@ -405,7 +334,7 @@ export const SERVICES_DATA: Record<ServiceDefinition["slug"], ServiceDefinition>
 export const RESPONSIBILITIES_COMPARISON = [
   {
     area: "Routine site visits & photo logs",
-    ibhan: "Conducts scheduled inspections and sends timestamped photos & notes.",
+    ibhan: "Visits on the agreed days and sends dated photos and notes.",
     owner: "Reviews updates and flags any specific items to check on the next visit.",
   },
   {
@@ -415,12 +344,12 @@ export const RESPONSIBILITIES_COMPARISON = [
   },
   {
     area: "Tenancy & agreements",
-    ibhan: "Coordinates viewings, KYC collection, inventory checks, and rent reminders.",
+    ibhan: "Arranges viewings, tenant papers, the photo record and rent reminders.",
     owner: "Selects final tenant, approves agreement terms, receives rent directly.",
   },
   {
     area: "Utilities & society dues",
-    ibhan: "Tracks meter readings, due dates, and RWA notices locally.",
-    owner: "Funds actual utility, municipal tax, and society maintenance dues.",
+    ibhan: "Tracks meter readings, due dates and society notices.",
+    owner: "Pays the electricity, tax and society bills.",
   },
 ] as const;

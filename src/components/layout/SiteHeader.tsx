@@ -45,7 +45,7 @@ export function SiteHeader() {
           : "border-b border-[#DDD9D0]/45 bg-[#F5F3EE]/95"
       }`}
     >
-      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5 lg:px-10 lg:py-6">
+      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-10">
         <BrandLogo tone="light" variant="header" />
 
         {/* Centered editorial navigation links */}
@@ -110,7 +110,7 @@ export function SiteHeader() {
       {mobileOpen && (
         <div
           id="mobile-navigation-drawer"
-          className="border-t border-[#DDD9D0] bg-[#F5F3EE] px-5 pb-6 pt-3 text-[#1E211D] lg:hidden"
+          className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto border-t border-[#DDD9D0] bg-[#F5F3EE] px-5 pb-6 pt-3 text-[#1E211D] lg:hidden"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col">
             <Link

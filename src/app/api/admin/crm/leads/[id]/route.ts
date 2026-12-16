@@ -4,26 +4,6 @@ import { LEAD_STAGES, type LeadStage } from "@/lib/crm/types";
 import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
 import { NextResponse } from "next/server";
 
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminApi();
-  if (auth.errorResponse) return auth.errorResponse;
-
-  const { id } = await context.params;
-  const leadId = Number(id);
-  if (!Number.isInteger(leadId) || leadId <= 0) {
-    return NextResponse.json({ error: "Invalid lead id." }, { status: 400 });
-  }
-
-  const lead = crmWorkflowRepo.getLeadDetail(leadId);
-  if (!lead) {
-    return NextResponse.json({ error: "Lead not found." }, { status: 404 });
-  }
-  return NextResponse.json({ lead });
-}
-
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }

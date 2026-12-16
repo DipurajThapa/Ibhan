@@ -1,4 +1,3 @@
-import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { PageHero } from "@/components/sections/PageHero";
 import { SITE_CONFIG } from "@/config/site";
 import { pageMetadata } from "@/lib/seo/metadata";
@@ -18,9 +17,7 @@ export default function TermsPage() {
           { label: "Home", href: "/" },
           { label: "Terms of Use" },
         ]}
-        eyebrow="Terms"
-        titlePlain="Website terms"
-        titleItalic="of use"
+        title="Website terms of use"
         intro="Plain terms governing the use of this website, owner guides, and online enquiry forms."
       />
 
@@ -62,8 +59,6 @@ export default function TermsPage() {
           </div>
         </div>
       </section>
-
-      <ConsultationBand />
     </>
   );
 }

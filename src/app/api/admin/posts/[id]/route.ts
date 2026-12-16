@@ -1,33 +1,14 @@
-import { findPublishProblem } from "@/lib/blog/publishRules";
+import { DUPLICATE_TITLE_ERROR, findPublishProblem } from "@/lib/blog/publishRules";
 import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
-import type { BlogPostInput, BlogPostSection, BlogPostStatus } from "@/lib/blog/types";
+import { cleanSections } from "@/lib/blog/sections";
+import type { BlogPostInput, BlogPostStatus } from "@/lib/blog/types";
 import { blogRepository } from "@/lib/repositories/blogRepository";
 import { NextResponse } from "next/server";
 
 function parseId(raw: string): number | null {
   const num = Number(raw);
   return Number.isInteger(num) && num > 0 ? num : null;
-}
-
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminApi();
-  if (auth.errorResponse) return auth.errorResponse;
-
-  const { id } = await context.params;
-  const postId = parseId(id);
-  if (!postId) {
-    return NextResponse.json({ error: "Invalid post id." }, { status: 400 });
-  }
-
-  const post = blogRepository.getPostByIdAdmin(postId);
-  if (!post) {
-    return NextResponse.json({ error: "Post not found." }, { status: 404 });
-  }
-  return NextResponse.json({ post });
 }
 
 export async function PATCH(
@@ -61,17 +42,7 @@ export async function PATCH(
     }
 
     if (Array.isArray(body.bodySections)) {
-      patch.bodySections = body.bodySections
-        .map((item) => {
-          const obj = item as Record<string, unknown>;
-          return {
-            heading: String(obj.heading || "").trim(),
-            paragraphs: Array.isArray(obj.paragraphs)
-              ? obj.paragraphs.map((p) => String(p || "").trim()).filter(Boolean)
-              : [],
-          } as BlogPostSection;
-        })
-        .filter((sec) => sec.heading || sec.paragraphs.length > 0);
+      patch.bodySections = cleanSections(body.bodySections);
     }
 
     if (
@@ -100,7 +71,15 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    const problem = next?.status === "published" ? findPublishProblem(next) : null;
+    const goesPublicOrRenamed =
+      existing?.status !== "published" || next?.title !== existing.title;
+    const problem =
+      next?.status === "published"
+        ? findPublishProblem(next) ||
+          (goesPublicOrRenamed &&
+            blogRepository.hasPublishedTitle(next.title, postId) &&
+            DUPLICATE_TITLE_ERROR)
+        : null;
     if (problem) {
       return NextResponse.json({ error: problem }, { status: 400 });
     }

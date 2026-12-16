@@ -20,14 +20,12 @@ export default function NewsletterUnsubscribePage() {
           { label: "Owner Notes" },
           { label: "Unsubscribe" },
         ]}
-        eyebrow="Owner Notes"
-        titlePlain="Manage your"
-        titleItalic="email updates"
+        title="Manage your email updates"
         intro="You can opt out of monthly Owner Notes in one click. Operational messages for active managed homes are unaffected."
       />
 
-      <section className="bg-[#FFFFFF] py-14 sm:py-20">
-        <div className="mx-auto max-w-[720px] px-4 sm:px-6">
+      <section className="bg-[#F5F3EE] pb-14 sm:pb-20">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <Suspense
             fallback={
               <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#5C635A]">

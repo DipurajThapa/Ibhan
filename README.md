@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ibhan Property Management
 
-## Getting Started
+Public website, resident portal and staff console for Ibhan, built with Next.js and SQLite.
 
-First, run the development server:
+## Run it
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Needs Node.js 24.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. `npm install`
+2. Create `.env.local` with `ADMIN_PASSWORD` and `RESIDENT_PASSWORD`. Never commit this file.
+3. `npm run build`, then `npm start`, or `npm run dev` while editing.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Settings
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Name | Purpose |
+| --- | --- |
+| `ADMIN_PASSWORD`, `RESIDENT_PASSWORD` | Passwords for the first staff and resident accounts |
+| `DATABASE_PATH` | Database file, `data/ibhan.db` by default. Resident photos are kept beside it, so both need a disk that survives restarts and is backed up |
+| `NEXT_PUBLIC_SITE_URL` | Public address, `https://ibhan.in` by default |
+| `NEXT_PUBLIC_CONTACT_PHONE`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_OFFICE_ADDRESS` | Contact details shown on the site |
+| `GOOGLE_APPS_SCRIPT_WEBHOOK_URL`, `SUBMISSION_WEBHOOK_SECRET`, `CRM_WEBHOOK_URL` | Optional copies to Google Sheets or another CRM |
 
-## Learn More
+`NEXT_PUBLIC_` values are fixed when the site is built.
 
-To learn more about Next.js, take a look at the following resources:
+## Check it
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `npx tsc --noEmit` and `npm run lint`
+- `npx playwright test`
+- `npm run check:site` against a running copy: links, titles, descriptions and page data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## More
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md)
+- [Search maintenance](docs/SEO_MAINTENANCE.md)
+- [Technical notes](specs/IBHAN-01/TECH.md)

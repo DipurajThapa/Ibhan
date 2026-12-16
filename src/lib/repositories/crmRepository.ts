@@ -173,9 +173,8 @@ export const crmRepository = {
     };
   },
 
-  listOwnerEnquiries(status?: string): AdminOwnerEnquiry[] {
+  listOwnerEnquiries(): AdminOwnerEnquiry[] {
     const db = getDb();
-    const filter = status && status !== "all" ? "WHERE status = ?" : "";
     const rows = db
       .prepare(
         `
@@ -184,11 +183,10 @@ export const crmRepository = {
                email, preferred_contact_time, whatsapp_consent, source_page,
                status, staff_notes, created_at, updated_at
         FROM owner_enquiries
-        ${filter}
         ORDER BY created_at DESC, id DESC
       `
       )
-      .all(...(filter ? [status] : []));
+      .all();
 
     return rows.map((row) => ({
       id: Number(row.id),
@@ -222,20 +220,18 @@ export const crmRepository = {
     return this.listOwnerEnquiries().find((item) => item.id === id) || null;
   },
 
-  listCallbacks(status?: string): AdminCallbackRequest[] {
+  listCallbacks(): AdminCallbackRequest[] {
     const db = getDb();
-    const filter = status && status !== "all" ? "WHERE status = ?" : "";
     const rows = db
       .prepare(
         `
         SELECT id, reference_id, full_name, phone, locality, whatsapp_consent,
                source_page, status, staff_notes, created_at, updated_at
         FROM callback_requests
-        ${filter}
         ORDER BY created_at DESC, id DESC
       `
       )
-      .all(...(filter ? [status] : []));
+      .all();
 
     return rows.map((row) => ({
       id: Number(row.id),
@@ -261,9 +257,8 @@ export const crmRepository = {
     return this.listCallbacks().find((item) => item.id === id) || null;
   },
 
-  listTenantRequests(status?: string): AdminTenantRequest[] {
+  listTenantRequests(): AdminTenantRequest[] {
     const db = getDb();
-    const filter = status && status !== "all" ? "WHERE status = ?" : "";
     const rows = db
       .prepare(
         `
@@ -272,11 +267,10 @@ export const crmRepository = {
                status, assigned_to, staff_notes, attachment_name, attachment_mime,
                attachment_path, created_at, updated_at
         FROM tenant_requests
-        ${filter}
         ORDER BY created_at DESC, id DESC
       `
       )
-      .all(...(filter ? [status] : []));
+      .all();
 
     return rows.map((row) => ({
       id: Number(row.id),

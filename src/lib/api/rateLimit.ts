@@ -37,6 +37,11 @@ export function checkRateLimit(
   return consumeRateLimit(`${routeKey}:${clientAddress(request)}`, limit, windowMs);
 }
 
+export function hasRecentAttempts(key: string): boolean {
+  const bucket = buckets.get(key);
+  return bucket !== undefined && Date.now() <= bucket.resetAt;
+}
+
 export function clearRateLimit(key: string): void {
   buckets.delete(key);
 }

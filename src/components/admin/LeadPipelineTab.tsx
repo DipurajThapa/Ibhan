@@ -1,6 +1,9 @@
 "use client";
 
+import { fetchOrExplain } from "@/lib/api/postJson";
+import { formatIndiaDate } from "@/lib/formatDate";
 import { buildWhatsAppUrl } from "@/config/site";
+import { NOT_ASKED } from "@/lib/api/validation";
 import {
   LEAD_PERSONA_LABELS,
   LEAD_PRIORITIES,
@@ -34,17 +37,12 @@ interface LeadPipelineTabProps {
   onError: (msg: string | null) => void;
 }
 
-function formatDateTime(iso: string): string {
-  if (!iso) return "—";
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const DATE_TIME = {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+} as const;
 
 export function LeadPipelineTab({
   leads,
@@ -99,12 +97,12 @@ export function LeadPipelineTab({
     onError(null);
     onNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/leads/${lead.id}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/leads/${lead.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
       });
-      const payload = (await res.json()) as { error?: string };
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         throw new Error(payload.error || "Unable to update lead.");
       }
@@ -127,7 +125,7 @@ export function LeadPipelineTab({
     onError(null);
     onNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/tasks/${taskId}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/tasks/${taskId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
@@ -335,12 +333,12 @@ export function LeadPipelineTab({
                         </h3>
                         <p className="text-sm text-[#1E211D]">
                           Phone: {lead.phone}
-                          {lead.email ? ` · Email: ${lead.email}` : ""} · Origin:{" "}
-                          {lead.ownerLocation}
+                          {lead.email ? ` · Email: ${lead.email}` : ""}
+                          {lead.ownerLocation !== NOT_ASKED && ` · Origin: ${lead.ownerLocation}`}
                         </p>
                         <p className="text-xs text-[#52564F]">
                           Source: {lead.sourcePage} · Captured{" "}
-                          {formatDateTime(lead.createdAt)} · Assigned:{" "}
+                          {formatIndiaDate(lead.createdAt, DATE_TIME)} · Assigned:{" "}
                           <span className="font-medium text-[#262924]">
                             {lead.assignedCoordinator}
                           </span>
@@ -500,7 +498,7 @@ export function LeadPipelineTab({
                                     {task.title}
                                   </p>
                                   <p className="mt-0.5 text-[#52564F]">
-                                    Due {formatDateTime(task.dueAt)} · {task.status}
+                                    Due {formatIndiaDate(task.dueAt, DATE_TIME)} · {task.status}
                                   </p>
                                 </div>
                                 {task.status === "pending" ? (
@@ -547,7 +545,7 @@ export function LeadPipelineTab({
                                     {act.summary}
                                   </p>
                                   <p className="text-[11px] text-[#52564F]">
-                                    {act.actor} · {formatDateTime(act.createdAt)}
+                                    {act.actor} · {formatIndiaDate(act.createdAt, DATE_TIME)}
                                   </p>
                                 </div>
                               </li>
@@ -597,7 +595,7 @@ export function LeadPipelineTab({
                     {task.title}
                   </p>
                   <p className="mt-0.5 text-xs text-[#52564F]">
-                    Assigned: {task.assignedTo} · Due: {formatDateTime(task.dueAt)}
+                    Assigned: {task.assignedTo} · Due: {formatIndiaDate(task.dueAt, DATE_TIME)}
                   </p>
                 </div>
 

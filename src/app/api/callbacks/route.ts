@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await callbacksRepository.saveCallbackRequest({
+    const result = callbacksRepository.saveCallbackRequest({
       fullName: fullName.slice(0, 120),
       phone,
       locality: locality.slice(0, 140),

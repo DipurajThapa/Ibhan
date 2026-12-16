@@ -1,4 +1,5 @@
 import { generateReferenceId } from "@/lib/api/validation";
+import type { LeadWorkflowResult } from "@/lib/crm/types";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
 import { getDb } from "@/lib/db/client";
 import { mirrorToWebhook } from "@/lib/submissions/webhook";
@@ -11,36 +12,41 @@ export interface CallbackRequestPayload {
   sourcePage?: string;
 }
 
-export interface CallbackRequestResult {
-  ok: true;
-  referenceId: string;
-  receivedAt: string;
-  nextStep: string;
-}
-
 export const callbacksRepository = {
-  async saveCallbackRequest(
-    payload: CallbackRequestPayload
-  ): Promise<CallbackRequestResult> {
+  saveCallbackRequest(payload: CallbackRequestPayload): LeadWorkflowResult {
     const referenceId = generateReferenceId("IBH-CBK");
     const receivedAt = new Date().toISOString();
     const db = getDb();
 
-    db.prepare(
+    const saveCallback = () => {
+      db.prepare(
+        `
+        INSERT INTO callback_requests (
+          reference_id, full_name, phone, locality, whatsapp_consent,
+          source_page, status, sheets_synced, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'received', 0, ?)
       `
-      INSERT INTO callback_requests (
-        reference_id, full_name, phone, locality, whatsapp_consent,
-        source_page, status, sheets_synced, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'received', 0, ?)
-    `
-    ).run(
-      referenceId,
-      payload.fullName,
-      payload.phone,
-      payload.locality,
-      payload.whatsappConsent ? 1 : 0,
-      payload.sourcePage || "home",
-      receivedAt
+      ).run(
+        referenceId,
+        payload.fullName,
+        payload.phone,
+        payload.locality,
+        payload.whatsappConsent ? 1 : 0,
+        payload.sourcePage || "home",
+        receivedAt
+      );
+    };
+
+    const result = captureAndAutomateLead(
+      {
+        leadType: "quick_callback",
+        sourcePage: payload.sourcePage || "home",
+        fullName: payload.fullName,
+        phone: payload.phone,
+        locality: payload.locality,
+        whatsappConsent: payload.whatsappConsent,
+      },
+      { referenceId, save: saveCallback }
     );
 
     mirrorToWebhook(
@@ -54,25 +60,6 @@ export const callbacksRepository = {
           .run(referenceId)
     );
 
-    await captureAndAutomateLead(
-      {
-        leadType: "quick_callback",
-        persona: "vacant_investor",
-        sourcePage: payload.sourcePage || "home",
-        fullName: payload.fullName,
-        phone: payload.phone,
-        locality: payload.locality,
-        whatsappConsent: payload.whatsappConsent,
-      },
-      { overrideReferenceId: referenceId }
-    );
-
-    return {
-      ok: true,
-      referenceId,
-      receivedAt,
-      nextStep:
-        "A named Ibhan coordinator will call or message you within 2 working hours (Monday to Saturday).",
-    };
+    return result;
   },
 };

@@ -1,3 +1,5 @@
+import { SITE_CONFIG } from "@/config/site";
+
 export const LEAD_TYPES = [
   "vacant_care_assessment",
   "maintenance_estimate",
@@ -14,9 +16,9 @@ export const LEAD_TYPE_LABELS: Record<LeadType, string> = {
   vacant_care_assessment: "Property Care Assessment",
   maintenance_estimate: "Maintenance Estimate",
   rental_assessment: "Rental Readiness Assessment",
-  nri_consultation: "Coordinator Consultation",
-  blog_checklist_lead: "Article Checklist Request",
-  owner_enquiry: "Full Property Brief",
+  nri_consultation: "15-minute Call Request",
+  blog_checklist_lead: "Checklist Request",
+  owner_enquiry: "Contact Form Enquiry",
   quick_callback: "Homepage Callback",
 };
 
@@ -66,13 +68,10 @@ export const LEAD_PERSONA_LABELS: Record<LeadPersona, string> = {
 export const TASK_STATUSES = ["pending", "completed", "skipped"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export const JOKA_LEAD_LOCALITIES = [
-  "Godrej Se7en, Joka",
-  "DTC Southern Heights, Joka",
-  "PS The 102, Joka",
-  "IIM Joka & Diamond Park",
-  "Joka Residential Areas",
-] as const;
+export const ENQUIRY_LOCALITIES: readonly string[] = [
+  ...SITE_CONFIG.serviceCorridors.slice(0, 4),
+  "Another society or area",
+];
 
 export interface LeadCreateInput {
   leadType: LeadType;
@@ -150,20 +149,13 @@ export interface CrmLeadDetail extends CrmLeadRecord {
   tasks: CrmFollowUpTask[];
 }
 
+/** What the visitor's browser receives; scores and priority stay with staff. */
 export interface LeadWorkflowResult {
   ok: true;
   referenceId: string;
-  leadId: number;
-  leadScore: number;
-  priority: LeadPriority;
-  stage: LeadStage;
   assignedCoordinator: string;
   slaSummary: string;
-  nextStep: string;
-  recommendedPlan: string;
   whatsappUrl: string;
-  automatedTasksCount: number;
-  receivedAt: string;
 }
 
 export interface CrmPipelineSummary {

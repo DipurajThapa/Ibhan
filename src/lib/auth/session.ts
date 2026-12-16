@@ -127,24 +127,28 @@ export async function getAuthenticatedUser(): Promise<AuthUser | null> {
   return getUserBySessionId(sessionId);
 }
 
+function cookieOptions(maxAge: number, request?: Request) {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge,
+    secure:
+      request?.headers.get("x-forwarded-proto") === "https" ||
+      Boolean(request?.url.startsWith("https://")),
+  } as const;
+}
+
 export function applySessionCookie(
   response: NextResponse,
   sessionId: string,
   request?: Request
 ): void {
-  const isHttps = Boolean(
-    request &&
-      (request.headers.get("x-forwarded-proto") === "https" ||
-        request.url.startsWith("https://"))
+  response.cookies.set(
+    SESSION_COOKIE_NAME,
+    sessionId,
+    cookieOptions(SESSION_TTL_DAYS * 24 * 60 * 60, request)
   );
-
-  response.cookies.set(SESSION_COOKIE_NAME, sessionId, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
-    secure: isHttps,
-  });
 }
 
 export async function requireAdminApi(): Promise<
@@ -175,17 +179,5 @@ export function clearSessionCookie(
   response: NextResponse,
   request?: Request
 ): void {
-  const isHttps = Boolean(
-    request &&
-      (request.headers.get("x-forwarded-proto") === "https" ||
-        request.url.startsWith("https://"))
-  );
-
-  response.cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-    secure: isHttps,
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, "", cookieOptions(0, request));
 }

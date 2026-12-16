@@ -104,14 +104,6 @@ export function applySchema(db: SqliteDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_newsletter_status
       ON newsletter_subscribers (status);
 
-    CREATE TABLE IF NOT EXISTS consent_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      visitor_id TEXT NOT NULL,
-      analytics_accepted INTEGER NOT NULL,
-      policy_version TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-
     CREATE TABLE IF NOT EXISTS blog_posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT NOT NULL UNIQUE,
