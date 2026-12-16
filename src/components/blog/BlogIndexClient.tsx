@@ -4,40 +4,40 @@ import { BLOG_CATEGORIES, type BlogPostSummary } from "@/lib/blog/types";
 import { ArrowRight, Search } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 interface BlogIndexClientProps {
   posts: BlogPostSummary[];
+  searchWords: Record<number, string>;
 }
 
 function formatPublishedDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
 }
 
-export function BlogIndexClient({ posts }: BlogIndexClientProps) {
+export function BlogIndexClient({ posts, searchWords }: BlogIndexClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredPosts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return posts.filter((post) => {
-      if (selectedCategory !== "all" && post.category !== selectedCategory) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        post.title.toLowerCase().includes(q) ||
-        post.summary.toLowerCase().includes(q) ||
-        post.category.toLowerCase().includes(q)
-      );
-    });
-  }, [posts, selectedCategory, searchQuery]);
+  // Only topics that have something to read get a button.
+  const categories = BLOG_CATEGORIES.filter((category) =>
+    posts.some((post) => post.category === category)
+  );
+
+  const wanted = searchQuery.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const filteredPosts = posts.filter((post) => {
+    if (selectedCategory !== "all" && post.category !== selectedCategory) {
+      return false;
+    }
+    return wanted.every((word) => searchWords[post.id]?.includes(word));
+  });
 
   const leadPost = filteredPosts[0];
   const restPosts = filteredPosts.slice(1);
@@ -45,7 +45,7 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
   return (
     <div className="space-y-12">
       {/* Category & Search Toolbar */}
-      <div className="flex flex-col justify-between gap-4 border-y border-[#D8D3C7] py-5 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-4 border-y border-[#DDD9D0] py-5 lg:flex-row lg:items-center">
         <div
           role="group"
           aria-label="Filter articles by topic"
@@ -53,26 +53,28 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
         >
           <button
             type="button"
+            aria-pressed={selectedCategory === "all"}
             onClick={() => setSelectedCategory("all")}
-            className={`min-h-[38px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
+            className={`min-h-[44px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
               selectedCategory === "all"
                 ? "bg-[#262924] text-[#FFFFFF]"
-                : "border border-[#D8D3C7] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
+                : "border border-[#DDD9D0] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
             }`}
           >
             All articles
           </button>
-          {BLOG_CATEGORIES.map((category) => {
+          {categories.map((category) => {
             const active = selectedCategory === category;
             return (
               <button
                 key={category}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedCategory(category)}
-                className={`min-h-[38px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
+                className={`min-h-[44px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
                   active
                     ? "bg-[#262924] text-[#FFFFFF]"
-                    : "border border-[#D8D3C7] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
+                    : "border border-[#DDD9D0] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
                 }`}
               >
                 {category}
@@ -92,13 +94,13 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Joka guides..."
-            className="min-h-[42px] w-full rounded-full border border-[#D8D3C7] bg-[#FFFFFF] pl-10 pr-4 text-sm text-[#1E211D]"
+            className="min-h-[44px] w-full rounded-full border border-[#767D73] bg-[#FFFFFF] pl-10 pr-4 text-base text-[#1E211D]"
           />
         </div>
       </div>
 
       {filteredPosts.length === 0 ? (
-        <div className="rounded-[12px] border border-[#D8D3C7] bg-[#FFFFFF] p-10 text-center text-base text-[#52564F]">
+        <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-10 text-center text-base text-[#5C635A]">
           No articles matched your filter. Try clearing your search query or
           selecting All articles.
         </div>
@@ -108,11 +110,11 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
           {leadPost && (
             <article
               data-testid={`blog-card-${leadPost.slug}`}
-              className="grid items-center gap-8 border-b border-[#D8D3C7] pb-12 lg:grid-cols-12 lg:gap-12"
+              className="grid items-center gap-8 border-b border-[#DDD9D0] pb-12 lg:grid-cols-12 lg:gap-12"
             >
               <Link
                 href={`/blog/${leadPost.slug}`}
-                className="group relative aspect-[16/10] overflow-hidden rounded-[14px] bg-[#EAE6DD] lg:col-span-7"
+                className="group relative aspect-[16/10] overflow-hidden rounded-[12px] bg-[#EAE6DD] lg:col-span-7"
               >
                 <Image
                   src={leadPost.coverImage}
@@ -125,7 +127,7 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
               </Link>
 
               <div className="lg:col-span-5">
-                <p className="type-eyebrow text-[#5B7186]">
+                <p className="type-eyebrow text-[#3D5266]">
                   {leadPost.category} · {leadPost.readTime}
                 </p>
                 <h2 className="mt-3 text-2xl font-semibold leading-snug text-[#262924] sm:text-3xl">
@@ -136,10 +138,10 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
                     {leadPost.title}
                   </Link>
                 </h2>
-                <p className="mt-4 text-base leading-[1.65] text-[#52564F]">
+                <p className="mt-4 text-base leading-[1.65] text-[#5C635A]">
                   {leadPost.summary}
                 </p>
-                <p className="mt-4 text-xs font-medium text-[#52564F]">
+                <p className="mt-4 text-xs font-medium text-[#5C635A]">
                   {leadPost.authorName} ·{" "}
                   {formatPublishedDate(leadPost.publishedAt)}
                 </p>
@@ -177,7 +179,7 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
                   </Link>
 
                   <div className="mt-4 flex flex-1 flex-col">
-                    <p className="type-eyebrow text-[#5B7186]">
+                    <p className="type-eyebrow text-[#3D5266]">
                       {post.category} · {post.readTime}
                     </p>
                     <h3 className="mt-2 text-xl font-semibold leading-snug text-[#262924]">
@@ -188,10 +190,10 @@ export function BlogIndexClient({ posts }: BlogIndexClientProps) {
                         {post.title}
                       </Link>
                     </h3>
-                    <p className="mt-2.5 flex-1 text-sm leading-[1.6] text-[#52564F]">
+                    <p className="mt-2.5 flex-1 text-sm leading-[1.6] text-[#5C635A]">
                       {post.summary}
                     </p>
-                    <div className="mt-4 flex items-center justify-between border-t border-[#D8D3C7] pt-3 text-xs text-[#52564F]">
+                    <div className="mt-4 flex items-center justify-between border-t border-[#DDD9D0] pt-3 text-xs text-[#5C635A]">
                       <span>{formatPublishedDate(post.publishedAt)}</span>
                       <Link
                         href={`/blog/${post.slug}`}

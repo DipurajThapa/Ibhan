@@ -7,6 +7,7 @@ import {
 import { ArrowRight, Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LeadWorkflowReceipt, submitLeadPayload } from "./LeadSubmissionShell";
+import { WhatsAppConsentField } from "./WhatsAppConsentField";
 
 export function RentalReadinessLeadForm() {
   const [locality, setLocality] = useState<string>(JOKA_LEAD_LOCALITIES[0]);
@@ -17,6 +18,7 @@ export function RentalReadinessLeadForm() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +41,7 @@ export function RentalReadinessLeadForm() {
         locality,
         configuration,
         ownerLocation,
-        whatsappConsent: true,
+        whatsappConsent,
         metadata: {
           furnishing,
           targetHandover: timeline,
@@ -60,17 +62,17 @@ export function RentalReadinessLeadForm() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-      <div className="rounded-[14px] border border-[#D8D3C7] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-5">
-        <p className="type-eyebrow text-[#5B7186]">Before We List Your Flat</p>
+      <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-5">
+        <p className="type-eyebrow text-[#3D5266]">Before We List Your Flat</p>
         <h3 className="mt-2 text-xl font-semibold text-[#262924]">
-          What you receive after submitting
+          What we will go through with you
         </h3>
         <ul className="mt-5 space-y-3 border-t border-[#EAE6DD] pt-5 text-sm text-[#1E211D]">
           {[
-            "Practical rent expectation range for your exact Joka tower and furnishing",
-            "Pre-listing snag check so small plumbing or electrical fixes do not delay move-in",
-            "Society NOC & MyGate / RWA onboarding requirements list",
-            "Direct-to-owner bank & NRO payment workflow summary",
+            "A likely rent range for your society, flat size and furnishing",
+            "Small repairs worth doing before viewings, once we have seen the flat",
+            "What your society office is likely to ask for",
+            "How rent is paid straight to your bank or NRO account",
           ].map((point) => (
             <li key={point} className="flex items-start gap-2.5">
               <Check
@@ -93,6 +95,7 @@ export function RentalReadinessLeadForm() {
               setResult(null);
               setFullName("");
               setPhone("");
+              setWhatsappConsent(false);
               setEmail("");
             }}
           />
@@ -100,7 +103,7 @@ export function RentalReadinessLeadForm() {
           <form
             onSubmit={handleSubmit}
             data-testid="rental-lead-form"
-            className="space-y-4 rounded-[14px] border border-[#D8D3C7] bg-[#FFFFFF] p-6 sm:p-8"
+            className="space-y-4 rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8"
           >
             <div className="hidden" aria-hidden="true">
               <input
@@ -116,7 +119,7 @@ export function RentalReadinessLeadForm() {
               <div>
                 <label
                   htmlFor="rental-locality"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+                  className="field-label"
                 >
                   Society / Locality
                 </label>
@@ -124,7 +127,7 @@ export function RentalReadinessLeadForm() {
                   id="rental-locality"
                   value={locality}
                   onChange={(e) => setLocality(e.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+                  className="field"
                 >
                   {JOKA_LEAD_LOCALITIES.map((loc) => (
                     <option key={loc} value={loc}>
@@ -137,7 +140,7 @@ export function RentalReadinessLeadForm() {
               <div>
                 <label
                   htmlFor="rental-config"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+                  className="field-label"
                 >
                   Configuration
                 </label>
@@ -145,7 +148,7 @@ export function RentalReadinessLeadForm() {
                   id="rental-config"
                   value={configuration}
                   onChange={(e) => setConfiguration(e.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+                  className="field"
                 >
                   <option value="2 BHK Apartment">2 BHK Apartment</option>
                   <option value="3 BHK Apartment">3 BHK Apartment</option>
@@ -159,7 +162,7 @@ export function RentalReadinessLeadForm() {
               <div>
                 <label
                   htmlFor="rental-furnishing"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+                  className="field-label"
                 >
                   Furnishing
                 </label>
@@ -167,7 +170,7 @@ export function RentalReadinessLeadForm() {
                   id="rental-furnishing"
                   value={furnishing}
                   onChange={(e) => setFurnishing(e.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+                  className="field"
                 >
                   <option value="Unfurnished">Unfurnished</option>
                   <option value="Semi-furnished">Semi-furnished</option>
@@ -178,7 +181,7 @@ export function RentalReadinessLeadForm() {
               <div>
                 <label
                   htmlFor="rental-timeline"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+                  className="field-label"
                 >
                   Target move-in
                 </label>
@@ -186,7 +189,7 @@ export function RentalReadinessLeadForm() {
                   id="rental-timeline"
                   value={timeline}
                   onChange={(e) => setTimeline(e.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+                  className="field"
                 >
                   <option value="Ready immediately">Ready immediately</option>
                   <option value="Within 30 days">Within 30 days</option>
@@ -197,7 +200,7 @@ export function RentalReadinessLeadForm() {
               <div>
                 <label
                   htmlFor="rental-owner-loc"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+                  className="field-label"
                 >
                   Owner location
                 </label>
@@ -209,7 +212,7 @@ export function RentalReadinessLeadForm() {
                       e.target.value as "kolkata" | "other-india" | "nri"
                     )
                   }
-                  className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+                  className="field"
                 >
                   <option value="nri">Outside India (NRI)</option>
                   <option value="other-india">Other Indian city</option>
@@ -219,34 +222,45 @@ export function RentalReadinessLeadForm() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
-              <input
-                type="text"
-                required
-                aria-label="Owner full name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your full name"
-                className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-              />
-              <input
-                type="tel"
-                required
-                aria-label="Owner mobile or WhatsApp"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Mobile / WhatsApp"
-                className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-              />
-              <input
-                type="email"
-                required
-                aria-label="Owner email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email address"
-                className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-              />
+              <label className="field-label">
+                Your name
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                  className="field"
+                />
+              </label>
+              <label className="field-label">
+                Mobile number
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Mobile / WhatsApp"
+                  className="field"
+                />
+              </label>
+              <label className="field-label">
+                Email address
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="field"
+                />
+              </label>
             </div>
+
+            <WhatsAppConsentField
+              checked={whatsappConsent}
+              onChange={setWhatsappConsent}
+            />
 
             {error && (
               <p role="alert" className="text-sm font-medium text-[#8F2D22]">
@@ -262,7 +276,7 @@ export function RentalReadinessLeadForm() {
               <span>
                 {submitting
                   ? "Submitting..."
-                  : "Request rent & readiness brief"}
+                  : "Ask about renting out"}
               </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>

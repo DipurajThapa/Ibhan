@@ -1,19 +1,18 @@
 import { CoordinatorCallLeadForm } from "@/components/forms/leads/CoordinatorCallLeadForm";
-import { Reveal } from "@/components/motion/MotionPrimitives";
 import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { PageHero } from "@/components/sections/PageHero";
 import { RelatedServices } from "@/components/sections/RelatedServices";
 import { MEDIA_ASSETS } from "@/config/media";
 import { COVERAGE_ZONES, RESPONSIBILITIES_COMPARISON } from "@/data/services";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/metadata";
 import Image from "next/image";
 
-export const metadata: Metadata = {
-  title: "About Ibhan Property Management",
+export const metadata = pageMetadata({
+  title: "About Ibhan | Property Managers in Joka, Kolkata",
   description:
-    "Learn how Ibhan Property Management operates in Joka, Kolkata: local supervision, transparent responsibilities between owner and manager, and concentrated coverage.",
-  alternates: { canonical: "/about" },
-};
+    "Who does what when Ibhan looks after your home in Joka: what we handle, what you decide, and the societies and neighbourhoods we cover.",
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (
@@ -24,44 +23,41 @@ export default function AboutPage() {
           { label: "About Ibhan" },
         ]}
         eyebrow="About Ibhan"
-        titlePlain="Local residential stewardship,"
-        titleItalic="clearly bounded"
-        intro="Ibhan Property Management focuses exclusively on managing residential apartments and houses in and around Joka, Kolkata — providing dependable local presence without brokerage noise."
+        titlePlain="Local property managers"
+        titleItalic="for Joka homes"
+        intro="Ibhan looks after flats and houses in and around Joka, Kolkata. You get one local contact, dated photos and a written record of every cost."
         ctaLabel="Talk to us"
         ctaHref="/contact"
       />
 
       {/* Approach on Pure White */}
       <section className="border-b border-[#DDD9D0] bg-[#FFFFFF] py-16 sm:py-24">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-          <Reveal className="mb-10">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
+          <div className="reveal mb-10">
             <p className="type-eyebrow text-[#3D5266]">
-              Why Local Focus Matters
+              Why we stay local
             </p>
             <h2 className="type-section mt-3 text-[#262924]">
-              Local stewardship across Joka
+              A small area, so we can get there
             </h2>
-          </Reveal>
+          </div>
 
           <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="measure-prose space-y-4 text-base leading-[1.65] text-[#1E211D] lg:col-span-6">
               <p>
-                Many homeowners in Joka live elsewhere in India or abroad, or
-                hold busy schedules across Kolkata. Leaving keys with a
-                neighbour works occasionally, but breaks down as soon as a
-                pipe leaks, a tenant moves out, or a society notice arrives.
+                Many people who own homes in Joka live in another city or
+                abroad. Leaving a key with a neighbour works until a pipe
+                leaks, a tenant moves out or the society sends a notice.
               </p>
               <p>
-                We deliberately keep our service area concentrated around
-                Godrej Se7en, DTC Southern Heights, PS The 102, and Diamond
-                Park in Joka so inspections stay punctual, local technicians
-                are supervised directly, and every visit leaves a clear photo
-                and cost record.
+                We keep to Godrej Se7en, DTC Southern Heights, PS The 102,
+                Diamond Park and nearby homes. That keeps travel short, so we
+                can visit on the agreed day and stay while a repair is done.
               </p>
             </div>
 
-            <Reveal delay={0.06} className="lg:col-span-6">
-              <div className="relative aspect-[16/10] overflow-hidden rounded-[14px] border border-[#DDD9D0] bg-[#EAE6DD]">
+            <div className="reveal lg:col-span-6">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD]">
                 <Image
                   src={MEDIA_ASSETS.featureManagement.src}
                   alt={MEDIA_ASSETS.featureManagement.alt}
@@ -70,23 +66,23 @@ export default function AboutPage() {
                   className="object-cover"
                 />
               </div>
-            </Reveal>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Clear Responsibilities Table on Warm Linen (Brand Guidelines p.27: 48px rows, no zebra) */}
       <section id="responsibilities" className="bg-[#F5F3EE] py-16 sm:py-24">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-          <Reveal>
-            <p className="type-eyebrow text-[#3D5266]">Division of Roles</p>
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
+          <div className="reveal">
+            <p className="type-eyebrow text-[#3D5266]">Who does what</p>
             <h2 className="type-section mt-3 text-[#262924]">
-              What Ibhan handles vs. what stays with the owner
+              What we handle and what you decide
             </h2>
-          </Reveal>
+          </div>
 
           <div className="mt-8 overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF]">
-            <div className="hidden grid-cols-12 border-b border-[#DDD9D0] bg-[#EAE6DD] px-6 py-4 text-xs font-semibold uppercase tracking-[0.12em] text-[#262924] md:grid">
+            <div className="hidden grid-cols-12 gap-6 border-b border-[#DDD9D0] bg-[#EAE6DD] px-6 py-4 text-xs font-semibold uppercase tracking-[0.12em] text-[#262924] md:grid">
               <div className="col-span-3">Area</div>
               <div className="col-span-5">Ibhan handles</div>
               <div className="col-span-4">Owner decides and provides</div>
@@ -121,13 +117,13 @@ export default function AboutPage() {
 
       {/* Coverage Zones on Pure White */}
       <section className="border-t border-[#DDD9D0] bg-[#FFFFFF] py-16 sm:py-24">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-          <Reveal>
-            <p className="type-eyebrow text-[#3D5266]">Service Coverage</p>
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
+          <div className="reveal">
+            <p className="type-eyebrow text-[#3D5266]">Areas we cover</p>
             <h2 className="type-section mt-3 text-[#262924]">
-              Localities we serve actively
+              Where we look after homes
             </h2>
-          </Reveal>
+          </div>
           <div className="mt-8 grid gap-6 sm:grid-cols-2">
             {COVERAGE_ZONES.map((zone) => (
               <div
@@ -151,13 +147,13 @@ export default function AboutPage() {
         id="book-coordinator"
         className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-16 sm:py-20"
       >
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-          <Reveal className="mb-8">
-            <p className="type-eyebrow text-[#3D5266]">Direct Consultation</p>
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
+          <div className="reveal mb-8">
+            <p className="type-eyebrow text-[#3D5266]">Talk to a person</p>
             <h2 className="type-section mt-2 text-[#262924]">
-              Book a Joka coordinator call
+              Request a 15-minute call
             </h2>
-          </Reveal>
+          </div>
           <CoordinatorCallLeadForm />
         </div>
       </section>
@@ -166,17 +162,17 @@ export default function AboutPage() {
         items={[
           {
             title: "Property Management",
-            description: "Vacant and occupied home care plans in Joka.",
+            description: "Visits and upkeep for vacant and family homes.",
             href: "/property-management",
           },
           {
             title: "Rental Management",
-            description: "Tenant onboarding, KYC coordination, and tenancy care.",
+            description: "Finding a tenant, papers, handover and rent follow-up.",
             href: "/rental-management",
           },
           {
             title: "Maintenance & Repairs",
-            description: "Preventive checks and pre-approved vendor repairs.",
+            description: "Supervised repairs after you approve the quote.",
             href: "/property-management#maintenance",
           },
         ]}

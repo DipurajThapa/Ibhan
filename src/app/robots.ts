@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/api/"],
+        // Private pages carry a noindex tag, which search engines must be able to read.
+        disallow: "/api/",
       },
     ],
     sitemap: `${SITE_CONFIG.siteUrl}/sitemap.xml`,

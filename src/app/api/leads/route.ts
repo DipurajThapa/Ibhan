@@ -1,5 +1,6 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
-import { isValidEmail, isValidPhone, normalizePhone } from "@/lib/api/validation";
+import { readJson } from "@/lib/api/readJson";
+import { isValidEmail, isValidPhone, PHONE_ERROR, normalizePhone } from "@/lib/api/validation";
 import {
   LEAD_PERSONAS,
   LEAD_TYPES,
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await readJson(request)) as Record<string, unknown>;
 
     // Silent honeypot filter
     if (typeof body.website === "string" && body.website.trim().length > 0) {
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
         leadScore: 0,
         priority: "standard",
         stage: "new",
-        assignedCoordinator: "Ibhan Joka Owner Desk",
+        assignedCoordinator: "Joka Home Care Team",
         slaSummary: "Received",
         nextStep: "A coordinator will review your enquiry.",
         recommendedPlan: "Property Stewardship",
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
 
     if (!isValidPhone(phone)) {
       return NextResponse.json(
-        { ok: false, error: "Please enter a valid 10-digit mobile number." },
+        { ok: false, error: PHONE_ERROR },
         { status: 400 }
       );
     }
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
         : {};
     const metadata: Record<string, string> = Object.fromEntries(
       Object.entries(metadataRaw)
+        .slice(0, 20)
         .map(([k, v]) => [k.slice(0, 40), String(v ?? "").trim().slice(0, 160)])
         .filter(([, v]) => Boolean(v))
     );

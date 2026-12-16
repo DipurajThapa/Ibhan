@@ -58,7 +58,7 @@ export function TenantSignInForm() {
           <Lock className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="type-eyebrow text-[#3D5266]">Authenticated Access</p>
+          <p className="type-eyebrow text-[#3D5266]">For current residents</p>
           <h2 className="mt-1 text-2xl font-semibold text-[#262924]">
             Resident Support Portal
           </h2>
@@ -123,7 +123,7 @@ export function TenantSignInForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="min-h-[48px] w-full rounded-[8px] bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60"
+          className="min-h-[48px] w-full rounded-full bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34] disabled:opacity-60"
         >
           {submitting ? "Signing in..." : "Sign in"}
         </button>
@@ -140,7 +140,7 @@ export function TenantSignInForm() {
             href="/contact"
             className="font-medium text-[#3D5266] underline decoration-[#3D5266]/60 underline-offset-4 hover:decoration-[#3D5266]"
           >
-            Go to Owner Consultation
+            Contact us about your flat
           </Link>
           .
         </p>

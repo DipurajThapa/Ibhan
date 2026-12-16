@@ -15,6 +15,8 @@ When `GOOGLE_APPS_SCRIPT_WEBHOOK_URL` is empty:
    - `SPREADSHEET_ID`
    - `DRIVE_FOLDER_ID`
    - `WEBHOOK_SECRET` (a random secret string)
+   - `ALERT_EMAIL` (who gets an email for each new enquiry, callback, lead and repair request; separate several with commas)
+   If you deployed an earlier version of this script, paste the new `Code.gs`, approve the extra "send email" permission, and deploy a new version.
 5. Click **Deploy → New deployment → Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone**

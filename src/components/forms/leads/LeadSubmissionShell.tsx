@@ -1,7 +1,8 @@
 "use client";
 
+import { focusOnMount } from "../focusOnMount";
 import type { LeadCreateInput, LeadWorkflowResult } from "@/lib/crm/types";
-import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 export async function submitLeadPayload(
   payload: LeadCreateInput & { website?: string }
@@ -35,61 +36,43 @@ export function LeadWorkflowReceipt({
   onReset,
   testId = "lead-workflow-receipt",
 }: LeadWorkflowReceiptProps) {
-  const priorityBadgeClass =
-    result.priority === "high"
-      ? "bg-[#FAF2EA] text-[#7A4B0E] border-[#C9822B]/50"
-      : "bg-[#EEF1F4] text-[#3D5266] border-[#5B7186]/35";
-
   return (
     <div
       data-testid={testId}
-      className="rounded-[12px] border border-[#D8D3C7] bg-[#F5F3EE] p-6 sm:p-7"
+      className="rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE] p-6 sm:p-7"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[#2F6248]">
           <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span className="text-base font-semibold text-[#262924]">
-            Request logged &amp; routed for {recipientName}
-          </span>
+          <p
+            ref={focusOnMount}
+            tabIndex={-1}
+            className="text-base font-semibold text-[#262924] outline-none"
+          >
+            Thank you, {recipientName}. We have your request.
+          </p>
         </div>
-        <span
-          className={`inline-flex min-h-[26px] items-center rounded-full border px-3 py-0.5 text-xs font-semibold uppercase tracking-wide ${priorityBadgeClass}`}
-        >
-          {result.priority} priority
-        </span>
       </div>
 
-      <div className="mt-4 grid gap-3 border-y border-[#D8D3C7] py-4 text-sm sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 border-y border-[#DDD9D0] py-4 text-sm sm:grid-cols-3">
         <div>
-          <p className="text-xs font-medium text-[#52564F]">CRM Reference</p>
+          <p className="text-xs font-medium text-[#5C635A]">Your reference</p>
           <p className="type-figure mt-0.5 font-semibold text-[#262924]">
             {result.referenceId}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-[#52564F]">Assigned Desk</p>
+          <p className="text-xs font-medium text-[#5C635A]">Your request is with</p>
           <p className="mt-0.5 font-semibold text-[#262924]">
             {result.assignedCoordinator}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-[#52564F]">Response Window</p>
+          <p className="text-xs font-medium text-[#5C635A]">When</p>
           <p className="mt-0.5 font-semibold text-[#262924]">
             {result.slaSummary}
           </p>
         </div>
-      </div>
-
-      <div className="mt-4 flex items-start gap-2.5 text-sm text-[#1E211D]">
-        <ShieldCheck
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#3D5266]"
-          aria-hidden="true"
-        />
-        <p>
-          <span className="font-semibold">Recommended plan:</span>{" "}
-          {result.recommendedPlan}. ({result.automatedTasksCount} coordinator
-          follow-up steps scheduled.)
-        </p>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -107,7 +90,7 @@ export function LeadWorkflowReceipt({
           onClick={onReset}
           className="inline-flex min-h-[44px] items-center rounded-full border border-[#767D73] bg-[#FFFFFF] px-4 text-sm font-medium text-[#262924] hover:bg-[#EAE6DD]"
         >
-          Submit another enquiry
+          Send another request
         </button>
       </div>
     </div>

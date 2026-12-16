@@ -104,28 +104,6 @@ export function applySchema(db: SqliteDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_newsletter_status
       ON newsletter_subscribers (status);
 
-    CREATE TABLE IF NOT EXISTS guides (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      excerpt TEXT NOT NULL,
-      category TEXT NOT NULL,
-      category_label TEXT NOT NULL,
-      read_time_minutes INTEGER NOT NULL,
-      published_date TEXT NOT NULL,
-      published_at TEXT NOT NULL,
-      author_name TEXT NOT NULL,
-      author_role TEXT NOT NULL,
-      cover_image TEXT NOT NULL,
-      cover_alt TEXT NOT NULL,
-      content_json TEXT NOT NULL,
-      featured INTEGER NOT NULL DEFAULT 0,
-      published INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_guides_category_published
-      ON guides (published, category, published_at DESC);
-
     CREATE TABLE IF NOT EXISTS consent_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       visitor_id TEXT NOT NULL,
@@ -222,6 +200,7 @@ export function applySchema(db: SqliteDatabase): void {
       ON crm_follow_up_tasks (status, due_at ASC);
   `);
 
+  ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "tenant_requests", "user_id", "INTEGER");
   ensureColumn(db, "tenant_requests", "assigned_to", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "tenant_requests", "staff_notes", "TEXT NOT NULL DEFAULT ''");

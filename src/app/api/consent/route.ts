@@ -1,9 +1,19 @@
+import { checkRateLimit } from "@/lib/api/rateLimit";
+import { readJson } from "@/lib/api/readJson";
 import { consentRepository } from "@/lib/repositories/consentRepository";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  const rate = checkRateLimit(request, "consent");
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Too many requests right now. Please try again in a few minutes." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
+
   try {
-    const body = (await request.json()) as {
+    const body = (await readJson(request)) as {
       visitorId?: string;
       analyticsAccepted?: boolean;
       policyVersion?: string;

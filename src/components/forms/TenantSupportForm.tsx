@@ -9,6 +9,8 @@ import type {
 } from "@/lib/submissions/types";
 import { AlertTriangle, CheckCircle2, ChevronDown, Paperclip } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
+import { focusOnMount } from "./focusOnMount";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -66,7 +68,9 @@ export function TenantSupportForm({
       const base64Content = result.includes(",") ? result.split(",")[1] : result;
       setAttachment({
         fileName: file.name,
-        mimeType: file.type || "image/jpeg",
+        mimeType:
+          file.type ||
+          (/\.hei[cf]$/i.test(file.name) ? "image/heic" : "image/jpeg"),
         sizeBytes: file.size,
         base64Content,
       });
@@ -79,9 +83,8 @@ export function TenantSupportForm({
     setError(null);
     setPhoneError(null);
 
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) {
-      setPhoneError("Please enter a 10-digit mobile number.");
+    if (!isValidPhone(normalizePhone(phone))) {
+      setPhoneError(PHONE_ERROR);
       return;
     }
 
@@ -144,7 +147,11 @@ export function TenantSupportForm({
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#ECF2EE] text-[#2F6248]">
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-2xl font-semibold text-[#262924]">
+        <h2
+          ref={focusOnMount}
+          tabIndex={-1}
+          className="mt-4 text-2xl font-semibold text-[#262924] outline-none"
+        >
           Request received.
         </h2>
         <p className="measure-prose mt-2 text-base leading-[1.65] text-[#1E211D]">
@@ -168,7 +175,7 @@ export function TenantSupportForm({
               setDescription("");
               setAttachment(undefined);
             }}
-            className="min-h-[44px] rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+            className="min-h-[44px] rounded-full border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
           >
             Send another request
           </button>
@@ -255,12 +262,13 @@ export function TenantSupportForm({
               }}
               placeholder="+91 98300 12345"
               aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? "tenant-phone-error" : undefined}
               className={`h-12 w-full rounded-[8px] border bg-[#FFFFFF] px-3.5 text-base text-[#1E211D] ${
                 phoneError ? "border-[#B5453A]" : "border-[#767D73]"
               }`}
             />
             {phoneError && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-[#92352C]">
+              <p id="tenant-phone-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm text-[#92352C]">
                 <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{phoneError}</span>
               </p>
@@ -281,8 +289,9 @@ export function TenantSupportForm({
             required
             value={propertyReference}
             onChange={(e) => setPropertyReference(e.target.value)}
+            readOnly={Boolean(defaultUser?.propertyReference)}
             placeholder="e.g. Flat 3B, Godrej Se7en, Joka"
-            className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
+            className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D] read-only:border-[#DDD9D0] read-only:bg-[#F5F3EE]"
           />
         </div>
 
@@ -396,9 +405,17 @@ export function TenantSupportForm({
           <span className="mb-2 block text-[13px] font-medium text-[#1E211D]">
             Photos (optional)
           </span>
+          <input
+            id="tenant-photo"
+            type="file"
+            // Leaving HEIC out makes iPhones convert photos to JPEG before upload.
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileChange}
+            className="peer sr-only"
+          />
           <label
             htmlFor="tenant-photo"
-            className="inline-flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-4 text-base text-[#1E211D] transition-colors duration-150 hover:bg-[#EAE6DD]"
+            className="inline-flex peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#3D5266] min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-4 text-base text-[#1E211D] transition-colors duration-150 hover:bg-[#EAE6DD]"
           >
             <Paperclip className="h-4 w-4 shrink-0 text-[#3D5266]" aria-hidden="true" />
             <span className="truncate">
@@ -407,19 +424,12 @@ export function TenantSupportForm({
                 : "+ Add photos (up to 5 MB)"}
             </span>
           </label>
-          <input
-            id="tenant-photo"
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="sr-only"
-          />
         </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="min-h-[48px] w-full rounded-[8px] bg-[#D4943A] px-7 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D] disabled:opacity-60 sm:w-auto"
+          className="min-h-[48px] w-full rounded-full bg-[#D4943A] px-7 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D] disabled:opacity-60 sm:w-auto"
         >
           {submitting ? "Sending..." : "Send request"}
         </button>

@@ -7,6 +7,7 @@ import {
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LeadWorkflowReceipt, submitLeadPayload } from "./LeadSubmissionShell";
+import { WhatsAppConsentField } from "./WhatsAppConsentField";
 
 interface ArticleChecklistLeadFormProps {
   articleSlug: string;
@@ -21,6 +22,7 @@ export function ArticleChecklistLeadForm({
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -41,7 +43,7 @@ export function ArticleChecklistLeadForm({
         phone,
         email,
         locality,
-        whatsappConsent: true,
+        whatsappConsent,
         metadata: {
           articleSlug,
           articleTitle,
@@ -68,6 +70,7 @@ export function ArticleChecklistLeadForm({
           setResult(null);
           setFullName("");
           setPhone("");
+          setWhatsappConsent(false);
           setEmail("");
         }}
       />
@@ -94,49 +97,64 @@ export function ArticleChecklistLeadForm({
         Get this checklist tailored to your society on WhatsApp
       </p>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <select
-          aria-label="Joka community"
-          value={locality}
-          onChange={(e) => setLocality(e.target.value)}
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
-        >
-          {JOKA_LEAD_LOCALITIES.map((loc) => (
-            <option key={loc} value={loc}>
-              {loc}
-            </option>
-          ))}
-        </select>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="field-label">
+          Society or area
+          <select
+            value={locality}
+            onChange={(e) => setLocality(e.target.value)}
+            className="field"
+          >
+            {JOKA_LEAD_LOCALITIES.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+        </label>
 
-        <input
-          type="text"
-          required
-          aria-label="Your name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Your name"
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm text-[#1E211D]"
-        />
+        <label className="field-label">
+          Your name
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Your name"
+            className="field"
+          />
+        </label>
 
-        <input
-          type="tel"
-          required
-          aria-label="WhatsApp or mobile number"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="WhatsApp number"
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm text-[#1E211D]"
-        />
+        <label className="field-label">
+          Mobile number
+          <input
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="WhatsApp number"
+            className="field"
+          />
+        </label>
 
-        <input
-          type="email"
-          aria-label="Optional email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email (optional)"
-          className="min-h-[42px] w-full rounded-[8px] border border-[#D8D3C7] px-3 text-sm text-[#1E211D]"
-        />
+        <label className="field-label">
+          Email (optional)
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="field"
+          />
+        </label>
       </div>
+
+      <WhatsAppConsentField
+        checked={whatsappConsent}
+        onChange={setWhatsappConsent}
+        required
+        label="Send me the checklist on WhatsApp"
+      />
 
       {error && (
         <p role="alert" className="text-sm font-medium text-[#8F2D22]">

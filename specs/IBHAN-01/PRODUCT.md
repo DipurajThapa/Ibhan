@@ -26,8 +26,8 @@ Visual styling follows **Ibhan Brand Guidelines v1.0** paired with a sunlit, War
 
 | Route | Access | Purpose |
 |---|---|---|
-| `/` | Public | Editorial architectural hero (`01/02/03` switcher), Quick Brief & Callback dock, Joka Communities Bento Gallery, Owner Pathways, Proof Switcher, Operating Rhythm, live Ibhan Blog magazine preview, Owner Notes newsletter, FAQs, Consultation CTA |
-| `/property-management` | Public | Categorized Property Management Hub merging **Vacant & Occupied Care**, **Property Care Assessment Lead Form** (`#property-assessment`), **Maintenance & Repairs Estimate Form** (`#maintenance`), **Scope & Extra Costs**, and **Owner's Guides** |
+| `/` | Public | Editorial architectural hero (`01/02/03` switcher), Quick Brief & Callback dock, Joka Communities Bento Gallery, Owner Pathways, Proof Switcher, How it works, live Ibhan Blog magazine preview, Owner Notes newsletter, FAQs, Consultation CTA |
+| `/property-management` | Public | Categorized Property Management Hub merging **Vacant & Occupied Care**, **Property Care Assessment Lead Form** (`#property-assessment`), **Maintenance & Repairs Estimate Form** (`#maintenance`), **Scope & Extra Costs**, and live **Owner guides** from the blog |
 | `/rental-management` | Public | Tenant placement, **Rental Readiness & Rent Range Lead Form** (`#rental-assessment`), KYC & police verification coordination, move-in inventory, direct-to-owner rent |
 | `/blog` | Public | Live SQLite-backed Joka Homeowner Blog with topic filters and keyword search |
 | `/blog/[slug]` | Public | Full editorial article page with `BlogPosting` JSON-LD, **Article Checklist Lead Capture**, and related reading |
@@ -37,4 +37,4 @@ Visual styling follows **Ibhan Brand Guidelines v1.0** paired with a sunlit, War
 | `/admin` | **Authenticated (`admin`)** | Staff **Automated Lead Pipeline & Follow-Up Tasks** CRM, Owner Enquiries/Callbacks, Resident Repairs sync, Newsletter Subscribers CSV export, and Blog CMS |
 | `/newsletter/unsubscribe`, `/privacy`, `/terms` | Public | Opt-out & legal compliance pages |
 
-> Both **Blog** (`/blog`) and navigation links are exposed in the sticky Warm Linen `<header>` and Deep Plaster `<footer>`, with `Staff CMS & CRM` (`/admin`) and `Resident Portal` (`/tenant-support`) cleanly behind role-based authentication.
+> Both **Blog** (`/blog`) and navigation links are exposed in the sticky Warm Linen `<header>` and Deep Plaster `<footer>`, with `Staff sign in` (`/admin`) and `Resident Portal` (`/tenant-support`) cleanly behind role-based authentication.

@@ -1,44 +1,74 @@
-import { hashPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { SqliteDatabase } from "./client";
 
+interface SeedAccount {
+  email: string;
+  phone: string;
+  fullName: string;
+  role: "tenant" | "admin";
+  propertyReference: string;
+  passwordEnv: "ADMIN_PASSWORD" | "RESIDENT_PASSWORD";
+}
+
+const SEED_ACCOUNTS: SeedAccount[] = [
+  {
+    email: "resident.joka@ibhan.in",
+    phone: "+91 98311 44556",
+    fullName: "Riya Sen",
+    role: "tenant",
+    propertyReference: "Flat 3B, Godrej Se7en, Joka",
+    passwordEnv: "RESIDENT_PASSWORD",
+  },
+  {
+    email: "admin@ibhan.in",
+    phone: "+91 96119 87667",
+    fullName: "Dipuraj Thapa",
+    role: "admin",
+    propertyReference: "Ibhan Joka Operations Office",
+    passwordEnv: "ADMIN_PASSWORD",
+  },
+];
+
+// The environment is the source of truth for these passwords: changing a value
+// and restarting rotates the stored hash and ends that account's sessions.
+// A password reset by staff in the console takes over and is never overwritten.
 export function seedUsers(db: SqliteDatabase): void {
-  const existingResident = db
-    .prepare("SELECT id FROM users WHERE email = ? LIMIT 1")
-    .get("resident.joka@ibhan.in");
+  for (const account of SEED_ACCOUNTS) {
+    const password = process.env[account.passwordEnv]?.trim();
+    if (!password) {
+      console.warn(
+        `${account.passwordEnv} is not set; ${account.email} was not created or updated.`
+      );
+      continue;
+    }
 
-  if (!existingResident) {
-    db.prepare(`
-      INSERT INTO users (
-        email, phone, full_name, role, property_reference, password_hash, active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-    `).run(
-      "resident.joka@ibhan.in",
-      "+91 98311 44556",
-      "Riya Sen",
-      "tenant",
-      "Flat 3B, Godrej Se7en, Joka",
-      hashPassword("IbhanResident2026"),
-      "2026-04-01T09:00:00.000Z"
-    );
-  }
+    const existing = db
+      .prepare("SELECT id, password_hash, password_set_by_staff FROM users WHERE email = ? LIMIT 1")
+      .get(account.email);
 
-  const existingAdmin = db
-    .prepare("SELECT id FROM users WHERE email = ? LIMIT 1")
-    .get("admin@ibhan.in");
-
-  if (!existingAdmin) {
-    db.prepare(`
-      INSERT INTO users (
-        email, phone, full_name, role, property_reference, password_hash, active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-    `).run(
-      "admin@ibhan.in",
-      "+91 96119 87667",
-      "Dipuraj Thapa",
-      "admin",
-      "Ibhan Joka Operations Office",
-      hashPassword("IbhanAdmin2026"),
-      "2026-04-01T09:00:00.000Z"
-    );
+    if (!existing) {
+      db.prepare(`
+        INSERT INTO users (
+          email, phone, full_name, role, property_reference, password_hash, active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+      `).run(
+        account.email,
+        account.phone,
+        account.fullName,
+        account.role,
+        account.propertyReference,
+        hashPassword(password),
+        "2026-04-01T09:00:00.000Z"
+      );
+    } else if (
+      !existing.password_set_by_staff &&
+      !verifyPassword(password, String(existing.password_hash))
+    ) {
+      db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+        hashPassword(password),
+        existing.id
+      );
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").run(existing.id);
+    }
   }
 }

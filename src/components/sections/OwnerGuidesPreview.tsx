@@ -1,41 +1,57 @@
-import { Reveal } from "@/components/motion/MotionPrimitives";
-import type { BlogPostSummary } from "@/lib/blog/types";
+import { blogRepository } from "@/lib/repositories/blogRepository";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 
-interface OwnerGuidesPreviewProps {
-  posts: BlogPostSummary[];
+const SHOWN = 4;
+
+/** Holds the space while articles load, so the page below does not jump. */
+export function OwnerGuidesFallback() {
+  return (
+    <section
+      id="owner-guides"
+      aria-busy="true"
+      className="min-h-[1100px] border-t border-[#DDD9D0] bg-[#F5F3EE] lg:min-h-[900px]"
+    />
+  );
 }
 
 function formatDate(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return parsed.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
-export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
+export async function OwnerGuidesPreview({
+  eyebrow = "Ibhan blog",
+}: {
+  eyebrow?: string;
+}) {
+  await connection();
+  const posts = blogRepository.listPublishedPosts({ limit: SHOWN });
   const leadPost = posts[0];
-  const secondaryPosts = posts.slice(1, 4);
+  const secondaryPosts = posts.slice(1);
 
   return (
     <section
       id="owner-guides"
-      className="border-t border-[#D8D3C7] bg-[#F5F3EE] py-16 sm:py-24"
+      className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-16 sm:py-24"
     >
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-        <Reveal>
-          <div className="flex flex-col justify-between gap-4 border-b border-[#D8D3C7] pb-6 md:flex-row md:items-end">
+        <div className="reveal">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#DDD9D0] pb-6 md:flex-row md:items-end">
             <div>
-              <p className="type-eyebrow text-[#5B7186]">
-                Ibhan Blog &amp; Checklists
+              <p className="type-eyebrow text-[#3D5266]">
+                {eyebrow}
               </p>
               <h2 className="type-section mt-2 text-[#262924]">
-                Notes for Joka homeowners
+                Guides for Joka flat owners
               </h2>
             </div>
             <Link
@@ -46,12 +62,11 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-        </Reveal>
+        </div>
 
         {posts.length === 0 ? (
-          <p className="mt-8 text-base text-[#52564F]">
-            Checklists and homeowner guides are published directly from the Ibhan
-            editorial desk.
+          <p className="mt-8 text-base text-[#5C635A]">
+            New guides are on the way.
           </p>
         ) : (
           <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-12">
@@ -60,7 +75,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
               <article className="group lg:col-span-7">
                 <Link
                   href={`/blog/${leadPost.slug}`}
-                  className="relative block aspect-[16/10] overflow-hidden rounded-[14px] bg-[#EAE6DD]"
+                  className="relative block aspect-[16/10] overflow-hidden rounded-[12px] bg-[#EAE6DD]"
                 >
                   <Image
                     src={leadPost.coverImage}
@@ -71,7 +86,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
                   />
                 </Link>
                 <div className="mt-5">
-                  <p className="type-eyebrow text-[#5B7186]">
+                  <p className="type-eyebrow text-[#3D5266]">
                     {leadPost.category} · {leadPost.readTime}
                   </p>
                   <h3 className="mt-2 text-2xl font-semibold leading-snug text-[#262924]">
@@ -82,7 +97,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
                       {leadPost.title}
                     </Link>
                   </h3>
-                  <p className="mt-2.5 max-w-xl text-base leading-[1.65] text-[#52564F]">
+                  <p className="mt-2.5 max-w-xl text-base leading-[1.65] text-[#5C635A]">
                     {leadPost.summary}
                   </p>
                   <Link
@@ -97,7 +112,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
             )}
 
             {/* Right Hairline-Separated Article Stack */}
-            <div className="divide-y divide-[#D8D3C7] border-t border-[#D8D3C7] lg:col-span-5 lg:border-t-0">
+            <div className="divide-y divide-[#DDD9D0] border-t border-[#DDD9D0] lg:col-span-5 lg:border-t-0">
               {secondaryPosts.map((post) => (
                 <article
                   key={post.slug}
@@ -116,7 +131,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
                     />
                   </Link>
                   <div className="flex flex-1 flex-col justify-center">
-                    <p className="type-eyebrow text-[#5B7186]">
+                    <p className="type-eyebrow text-[#3D5266]">
                       {post.category}
                     </p>
                     <h3 className="mt-1 text-base font-semibold leading-snug text-[#262924]">
@@ -127,7 +142,7 @@ export function OwnerGuidesPreview({ posts }: OwnerGuidesPreviewProps) {
                         {post.title}
                       </Link>
                     </h3>
-                    <p className="mt-1.5 text-xs text-[#52564F]">
+                    <p className="mt-1.5 text-xs text-[#5C635A]">
                       {post.readTime} · {formatDate(post.publishedAt)}
                     </p>
                   </div>

@@ -1,13 +1,15 @@
 import { PageHero } from "@/components/sections/PageHero";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
 import { UnsubscribeClient } from "./UnsubscribeClient";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Unsubscribe from Owner Notes | Ibhan",
-  description: "Manage or unsubscribe from monthly Owner Notes by Ibhan Property Management.",
-  alternates: { canonical: "/newsletter/unsubscribe" },
-};
+  description:
+    "Stop monthly Owner Notes emails from Ibhan Property Management, or check your choice.",
+  path: "/newsletter/unsubscribe",
+  index: false,
+});
 
 export default function NewsletterUnsubscribePage() {
   return (

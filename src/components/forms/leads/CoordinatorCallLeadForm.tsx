@@ -7,15 +7,17 @@ import {
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LeadWorkflowReceipt, submitLeadPayload } from "./LeadSubmissionShell";
+import { WhatsAppConsentField } from "./WhatsAppConsentField";
 
 export function CoordinatorCallLeadForm() {
   const [meetingFormat, setMeetingFormat] = useState("WhatsApp Video Call");
   const [ownerLocation, setOwnerLocation] = useState<"kolkata" | "other-india" | "nri">("nri");
-  const [timeSlot, setTimeSlot] = useState("Evening IST (5 pm – 7:30 pm)");
+  const [timeSlot, setTimeSlot] = useState("Evening IST (5 pm – 6:30 pm)");
   const [locality, setLocality] = useState<string>(JOKA_LEAD_LOCALITIES[0]);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -37,7 +39,7 @@ export function CoordinatorCallLeadForm() {
         email,
         locality,
         ownerLocation,
-        whatsappConsent: true,
+        whatsappConsent,
         metadata: {
           meetingFormat,
           preferredWindow: timeSlot,
@@ -47,7 +49,7 @@ export function CoordinatorCallLeadForm() {
       setResult(res);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not book coordinator call."
+        err instanceof Error ? err.message : "Could not send your call request."
       );
     } finally {
       setSubmitting(false);
@@ -64,6 +66,7 @@ export function CoordinatorCallLeadForm() {
           setResult(null);
           setFullName("");
           setPhone("");
+          setWhatsappConsent(false);
           setEmail("");
         }}
       />
@@ -74,7 +77,7 @@ export function CoordinatorCallLeadForm() {
     <form
       onSubmit={handleSubmit}
       data-testid="about-coordinator-form"
-      className="space-y-4 rounded-[14px] border border-[#D8D3C7] bg-[#FFFFFF] p-6 sm:p-8"
+      className="space-y-4 rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8"
     >
       <div className="hidden" aria-hidden="true">
         <input
@@ -90,7 +93,7 @@ export function CoordinatorCallLeadForm() {
         <div>
           <label
             htmlFor="coord-format"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Call format
           </label>
@@ -98,7 +101,7 @@ export function CoordinatorCallLeadForm() {
             id="coord-format"
             value={meetingFormat}
             onChange={(e) => setMeetingFormat(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="WhatsApp Video Call">WhatsApp Video Call</option>
             <option value="Phone Call">Phone Call</option>
@@ -109,7 +112,7 @@ export function CoordinatorCallLeadForm() {
         <div>
           <label
             htmlFor="coord-owner-loc"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Your time zone / base
           </label>
@@ -121,7 +124,7 @@ export function CoordinatorCallLeadForm() {
                 e.target.value as "kolkata" | "other-india" | "nri"
               )
             }
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="nri">Abroad (NRI)</option>
             <option value="other-india">Outside Kolkata (India)</option>
@@ -132,7 +135,7 @@ export function CoordinatorCallLeadForm() {
         <div>
           <label
             htmlFor="coord-slot"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Preferred window
           </label>
@@ -140,7 +143,7 @@ export function CoordinatorCallLeadForm() {
             id="coord-slot"
             value={timeSlot}
             onChange={(e) => setTimeSlot(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="Morning IST (10 am – 1 pm)">
               Morning IST (10 am – 1 pm)
@@ -148,8 +151,8 @@ export function CoordinatorCallLeadForm() {
             <option value="Afternoon IST (2 pm – 5 pm)">
               Afternoon IST (2 pm – 5 pm)
             </option>
-            <option value="Evening IST (5 pm – 7:30 pm)">
-              Evening IST (5 pm – 7:30 pm)
+            <option value="Evening IST (5 pm – 6:30 pm)">
+              Evening IST (5 pm – 6:30 pm)
             </option>
           </select>
         </div>
@@ -157,7 +160,7 @@ export function CoordinatorCallLeadForm() {
         <div>
           <label
             htmlFor="coord-locality"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Property community
           </label>
@@ -165,7 +168,7 @@ export function CoordinatorCallLeadForm() {
             id="coord-locality"
             value={locality}
             onChange={(e) => setLocality(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             {JOKA_LEAD_LOCALITIES.map((loc) => (
               <option key={loc} value={loc}>
@@ -177,34 +180,45 @@ export function CoordinatorCallLeadForm() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <input
-          type="text"
-          required
-          aria-label="Your name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Your name"
-          className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-        />
-        <input
-          type="tel"
-          required
-          aria-label="Phone or WhatsApp number"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="Phone or WhatsApp (+91 / intl)"
-          className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-        />
-        <input
-          type="email"
-          required
-          aria-label="Email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email address"
-          className="min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
-        />
+        <label className="field-label">
+          Your name
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Your name"
+            className="field"
+          />
+        </label>
+        <label className="field-label">
+          Phone or WhatsApp number
+          <input
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Phone or WhatsApp (+91 / intl)"
+            className="field"
+          />
+        </label>
+        <label className="field-label">
+          Email address
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email address"
+            className="field"
+          />
+        </label>
       </div>
+
+      <WhatsAppConsentField
+        checked={whatsappConsent}
+        onChange={setWhatsappConsent}
+      />
 
       {error && (
         <p role="alert" className="text-sm font-medium text-[#8F2D22]">
@@ -219,8 +233,8 @@ export function CoordinatorCallLeadForm() {
       >
         <span>
           {submitting
-            ? "Scheduling..."
-            : "Book 15-minute Joka coordinator call"}
+            ? "Sending..."
+            : "Request a 15-minute call"}
         </span>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>

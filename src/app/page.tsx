@@ -6,26 +6,18 @@ import { EditorialStatement } from "@/components/sections/EditorialStatement";
 import { FaqAccordion } from "@/components/sections/FaqAccordion";
 import { JokaCommunitiesShowcase } from "@/components/sections/JokaCommunitiesShowcase";
 import { NewsletterSignupSection } from "@/components/sections/NewsletterSignupSection";
-import { OwnerGuidesPreview } from "@/components/sections/OwnerGuidesPreview";
+import { OwnerGuidesFallback, OwnerGuidesPreview } from "@/components/sections/OwnerGuidesPreview";
 import { ProcessTimeline } from "@/components/sections/ProcessTimeline";
 import { HOME_FAQS } from "@/data/services";
-import { blogRepository } from "@/lib/repositories/blogRepository";
-import type { Metadata } from "next";
-import { connection } from "next/server";
+import { pageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Property Management in Joka, Kolkata | Ibhan",
   description:
-    "Residential property management for vacant investment flats, rental handovers, and supervised repairs across Godrej Se7en, DTC Southern Heights, PS The 102, and Joka.",
-  alternates: { canonical: "/" },
-};
-
-async function LiveBlogPreview() {
-  await connection();
-  const posts = blogRepository.listPublishedPosts({ limit: 4 });
-  return <OwnerGuidesPreview posts={posts} />;
-}
+    "Property management in Joka, Kolkata for vacant flats, rented homes and repairs. Dated visit photos, written quotes, and rent paid straight to you.",
+  path: "/",
+});
 
 export default function HomePage() {
   return (
@@ -36,7 +28,7 @@ export default function HomePage() {
       {/* 2. Elevated Quick Brief & Callback Dock (#quick-brief) */}
       <section
         id="quick-brief"
-        className="border-t border-[#D8D3C7] bg-[#F5F3EE] py-10 sm:py-12"
+        className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-10 sm:py-12"
       >
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
           <QuickOnboardingBar />
@@ -56,18 +48,8 @@ export default function HomePage() {
       <ProcessTimeline />
 
       {/* 7. Live Ibhan Blog Magazine Preview on Warm Linen */}
-      <Suspense
-        fallback={
-          <section className="border-t border-[#D8D3C7] bg-[#F5F3EE] py-16">
-            <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-              <p className="text-base text-[#52564F]">
-                Loading Joka homeowner guides...
-              </p>
-            </div>
-          </section>
-        }
-      >
-        <LiveBlogPreview />
+      <Suspense fallback={<OwnerGuidesFallback />}>
+        <OwnerGuidesPreview />
       </Suspense>
 
       {/* 8. Owner Notes Newsletter on Pure White */}

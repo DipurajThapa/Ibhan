@@ -17,7 +17,10 @@ export function UnsubscribeClient() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    fetch(`/api/newsletter/unsubscribe?token=${encodeURIComponent(token)}`, {
+    fetch("/api/newsletter/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
       cache: "no-store",
     })
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
@@ -100,13 +103,13 @@ export function UnsubscribeClient() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] bg-[#262924] px-5 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34]"
+            className="inline-flex min-h-[44px] items-center rounded-full bg-[#262924] px-5 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34]"
           >
             Back to homepage
           </Link>
           <Link
-            href="/property-management#owner-guides"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
+            href="/blog"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[#767D73] bg-[#FFFFFF] px-5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
           >
             Read owner guides
           </Link>
@@ -158,7 +161,7 @@ export function UnsubscribeClient() {
 
       <button
         type="submit"
-        className="mt-5 inline-flex min-h-[44px] items-center rounded-[8px] bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34]"
+        className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-[#262924] px-6 text-base font-semibold text-[#F5F3EE] transition-colors duration-150 hover:bg-[#373B34]"
       >
         Unsubscribe
       </button>

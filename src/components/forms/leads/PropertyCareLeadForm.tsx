@@ -7,6 +7,7 @@ import {
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LeadWorkflowReceipt, submitLeadPayload } from "./LeadSubmissionShell";
+import { WhatsAppConsentField } from "./WhatsAppConsentField";
 
 export function PropertyCareLeadForm() {
   const [locality, setLocality] = useState<string>(JOKA_LEAD_LOCALITIES[0]);
@@ -16,7 +17,7 @@ export function PropertyCareLeadForm() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [whatsappConsent, setWhatsappConsent] = useState(true);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -80,7 +81,7 @@ export function PropertyCareLeadForm() {
     <form
       onSubmit={handleSubmit}
       data-testid="pm-care-lead-form"
-      className="space-y-4 rounded-[14px] border border-[#D8D3C7] bg-[#FFFFFF] p-6 sm:p-8"
+      className="space-y-4 rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8"
     >
       <div className="hidden" aria-hidden="true">
         <input
@@ -96,7 +97,7 @@ export function PropertyCareLeadForm() {
         <div>
           <label
             htmlFor="pm-care-locality"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Joka community
           </label>
@@ -104,7 +105,7 @@ export function PropertyCareLeadForm() {
             id="pm-care-locality"
             value={locality}
             onChange={(e) => setLocality(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             {JOKA_LEAD_LOCALITIES.map((loc) => (
               <option key={loc} value={loc}>
@@ -117,7 +118,7 @@ export function PropertyCareLeadForm() {
         <div>
           <label
             htmlFor="pm-care-status"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Current status
           </label>
@@ -125,7 +126,7 @@ export function PropertyCareLeadForm() {
             id="pm-care-status"
             value={homeStatus}
             onChange={(e) => setHomeStatus(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="Vacant investment flat">Vacant investment flat</option>
             <option value="Newly handed over">Newly handed over</option>
@@ -138,7 +139,7 @@ export function PropertyCareLeadForm() {
         <div>
           <label
             htmlFor="pm-care-config"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Configuration
           </label>
@@ -146,7 +147,7 @@ export function PropertyCareLeadForm() {
             id="pm-care-config"
             value={configuration}
             onChange={(e) => setConfiguration(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="2 BHK Apartment">2 BHK Apartment</option>
             <option value="3 BHK Apartment">3 BHK Apartment</option>
@@ -158,7 +159,7 @@ export function PropertyCareLeadForm() {
         <div>
           <label
             htmlFor="pm-care-location"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Where do you stay?
           </label>
@@ -170,7 +171,7 @@ export function PropertyCareLeadForm() {
                 e.target.value as "kolkata" | "other-india" | "nri"
               )
             }
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] bg-[#FFFFFF] px-3 text-sm text-[#1E211D]"
+            className="field"
           >
             <option value="nri">Outside India (NRI)</option>
             <option value="other-india">Another Indian city</option>
@@ -183,7 +184,7 @@ export function PropertyCareLeadForm() {
         <div>
           <label
             htmlFor="pm-care-name"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Owner name
           </label>
@@ -194,14 +195,14 @@ export function PropertyCareLeadForm() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
+            className="field"
           />
         </div>
 
         <div>
           <label
             htmlFor="pm-care-phone"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Mobile / WhatsApp
           </label>
@@ -212,14 +213,14 @@ export function PropertyCareLeadForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+91 98300 00000"
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
+            className="field"
           />
         </div>
 
         <div>
           <label
             htmlFor="pm-care-email"
-            className="block text-xs font-semibold uppercase tracking-wider text-[#52564F]"
+            className="field-label"
           >
             Email address
           </label>
@@ -230,20 +231,16 @@ export function PropertyCareLeadForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="owner@example.com"
-            className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#D8D3C7] px-3.5 text-sm text-[#1E211D]"
+            className="field"
           />
         </div>
       </div>
 
       <div className="flex flex-col justify-between gap-4 pt-1 sm:flex-row sm:items-center">
-        <label className="flex items-center gap-2.5 text-sm text-[#52564F]">
-          <input
-            type="checkbox"
-            checked={whatsappConsent}
-            onChange={(e) => setWhatsappConsent(e.target.checked)}
-          />
-          <span>Send visit plan &amp; scope notes on WhatsApp</span>
-        </label>
+        <WhatsAppConsentField
+          checked={whatsappConsent}
+          onChange={setWhatsappConsent}
+        />
 
         <button
           type="submit"
@@ -251,7 +248,7 @@ export function PropertyCareLeadForm() {
           className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#262924] px-7 text-sm font-semibold text-[#FFFFFF] transition-colors duration-150 hover:bg-[#3D5266] disabled:opacity-60"
         >
           <span>
-            {submitting ? "Generating care plan..." : "Request property care assessment"}
+            {submitting ? "Sending..." : "Request property care assessment"}
           </span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>

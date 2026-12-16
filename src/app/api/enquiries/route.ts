@@ -1,5 +1,6 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
-import { isValidEmail, isValidPhone, normalizePhone } from "@/lib/api/validation";
+import { readJson } from "@/lib/api/readJson";
+import { isValidEmail, isValidPhone, PHONE_ERROR, normalizePhone } from "@/lib/api/validation";
 import { submissionRepository } from "@/lib/submissions";
 import type {
   OwnerEnquiryPayload,
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as Partial<OwnerEnquiryPayload> & {
+    const body = (await readJson(request)) as Partial<OwnerEnquiryPayload> & {
       website?: string;
     };
 
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
 
     if (!isValidPhone(phone)) {
       return NextResponse.json(
-        { ok: false, error: "Please enter a 10-digit mobile number." },
+        { ok: false, error: PHONE_ERROR },
         { status: 400 }
       );
     }

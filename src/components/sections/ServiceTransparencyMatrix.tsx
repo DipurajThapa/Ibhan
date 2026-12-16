@@ -1,4 +1,3 @@
-import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/MotionPrimitives";
 import type { ServiceMatrixSection } from "@/data/services";
 import { Check, ClipboardList, FileKey2, PlusCircle } from "lucide-react";
 
@@ -12,9 +11,9 @@ export function ServiceTransparencyMatrix({
   embedded = false,
 }: ServiceTransparencyMatrixProps) {
   const gridContent = (
-    <StaggerGroup className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-6 lg:grid-cols-2">
           {/* 1. What is included */}
-          <StaggerItem>
+          <div>
             <div className="h-full rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#ECF2EE] text-[#2F6248]">
@@ -41,10 +40,10 @@ export function ServiceTransparencyMatrix({
                 ))}
               </ul>
             </div>
-          </StaggerItem>
+          </div>
 
           {/* 2. What costs extra */}
-          <StaggerItem>
+          <div>
             <div className="h-full rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#FAF2EA] text-[#7A4B0E]">
@@ -71,10 +70,10 @@ export function ServiceTransparencyMatrix({
                 ))}
               </ul>
             </div>
-          </StaggerItem>
+          </div>
 
           {/* 3. How the service works */}
-          <StaggerItem>
+          <div>
             <div className="h-full rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#262924] text-[#F5F3EE]">
@@ -107,10 +106,10 @@ export function ServiceTransparencyMatrix({
                 ))}
               </ol>
             </div>
-          </StaggerItem>
+          </div>
 
           {/* 4. What the property owner provides */}
-          <StaggerItem>
+          <div>
             <div className="h-full rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD] p-6 sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#FFFFFF] text-[#262924] border border-[#DDD9D0]">
@@ -137,8 +136,8 @@ export function ServiceTransparencyMatrix({
                 ))}
               </ul>
             </div>
-          </StaggerItem>
-        </StaggerGroup>
+          </div>
+        </div>
   );
 
   if (embedded) {
@@ -146,14 +145,14 @@ export function ServiceTransparencyMatrix({
   }
 
   return (
-    <section className="bg-[#F5F3EE] py-16 sm:py-24">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-        <Reveal className="mb-10">
-          <p className="type-eyebrow text-[#3D5266]">Service Clarity</p>
+    <section id="scope" className="bg-[#F5F3EE] py-16 sm:py-24">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
+        <div className="reveal mb-10">
+          <p className="type-eyebrow text-[#3D5266]">Scope and costs</p>
           <h2 className="type-section mt-3 text-[#262924]">
             What is included and what costs extra
           </h2>
-        </Reveal>
+        </div>
         {gridContent}
       </div>
     </section>

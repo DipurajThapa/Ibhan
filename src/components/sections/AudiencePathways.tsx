@@ -9,75 +9,75 @@ import { useState } from "react";
 const PATHWAYS = {
   vacant: {
     id: "vacant" as const,
-    tabLabel: "For Vacant & NRI Owners",
-    eyebrow: "Vacant Flat & House Stewardship",
-    headline: "Keep your closed Joka home fresh, dry, and checked on schedule.",
+    tabLabel: "My flat is vacant",
+    eyebrow: "Vacant flat care",
+    headline: "Your closed flat stays aired, dry and checked on schedule.",
     photo: MEDIA_ASSETS.vacantCare,
     caption:
-      "Monthly opening, airing, plumbing flush & timestamped interior inspection photos.",
-    ctaLabel: "Explore Property Management",
+      "Each visit: windows opened, taps run, dated photos sent to you.",
+    ctaLabel: "See property management",
     ctaHref: "/property-management",
     points: [
       {
         num: "01",
         title: "Scheduled airing & plumbing flush",
         detail:
-          "Windows opened, every tap and flush tested, and P-traps refilled so damp odours and seized washers never build up.",
+          "We open the windows, run every tap and flush, and refill the water in the drain bends that keeps smells out.",
       },
       {
         num: "02",
         title: "Monsoon balcony & window checks",
         detail:
-          "Scupper drains cleared ahead of June showers with frame rubber and AC sleeves checked for seepage.",
+          "We clear balcony drains before the June rain and check window rubber and AC pipe holes for leaks.",
       },
       {
         num: "03",
-        title: "CESC & housing society tracking",
+        title: "Electricity and society bills",
         detail:
-          "Monthly electricity meter readings photographed alongside society maintenance clearance reminders.",
+          "We photograph the electricity meter each month and remind you when society maintenance is due.",
       },
       {
         num: "04",
         title: "Pre-approved repair supervision",
         detail:
-          "Detailed photo proof and written quote shared before any technician enters with your keys.",
+          "You see photos of the fault and a written quote before any technician goes in.",
       },
     ],
   },
   rental: {
     id: "rental" as const,
-    tabLabel: "For Owners Seeking Tenants",
-    eyebrow: "Rental & Tenancy Administration",
-    headline: "Verified family or working tenants, direct bank rent, calm renewals.",
+    tabLabel: "I want a tenant",
+    eyebrow: "Rental management",
+    headline: "You choose the tenant. The rent goes straight to your bank.",
     photo: MEDIA_ASSETS.occupiedCare,
     caption:
-      "Society NOC coordination, KYC verification & documented move-in inventory.",
-    ctaLabel: "Explore Rental Management",
+      "Society papers, tenant ID checks and a photo record at move-in.",
+    ctaLabel: "See rental management",
     ctaHref: "/rental-management",
     points: [
       {
         num: "01",
-        title: "Preparation & fair local rent guide",
+        title: "Getting the flat ready, and a realistic rent",
         detail:
-          "Pre-listing snags resolved first with a practical rent range matched to current Joka gated complexes.",
+          "We list the small repairs worth doing first and suggest a rent range from what similar Joka flats are asking.",
       },
       {
         num: "02",
-        title: "Strict KYC & police intimation",
+        title: "Tenant papers and police details",
         detail:
-          "Government ID, employer or institute confirmation, and local police intimation submitted properly before keys move.",
+          "We collect photo ID and proof of work or study, and help you give tenant details to the local police station.",
       },
       {
         num: "03",
-        title: "Direct rent straight to your bank",
+        title: "Rent paid straight to you",
         detail:
-          "Monthly rent and security deposit go directly from tenant to your designated Indian bank or NRO account.",
+          "The tenant pays rent and deposit into your own Indian bank or NRO account.",
       },
       {
         num: "04",
-        title: "Move-in & move-out photo inventory",
+        title: "Photos at move-in and move-out",
         detail:
-          "Room-by-room signed condition records protect deposit clarity when an agreement concludes.",
+          "A signed room-by-room record settles questions about the deposit when the tenant leaves.",
       },
     ],
   },
@@ -88,18 +88,18 @@ export function AudiencePathways() {
   const current = PATHWAYS[selected];
 
   return (
-    <section className="border-t border-[#D8D3C7] bg-[#F5F3EE] py-16 sm:py-24">
+    <section className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-16 sm:py-24">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-        <div className="flex flex-col justify-between gap-6 border-b border-[#D8D3C7] pb-6 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-6 border-b border-[#DDD9D0] pb-6 lg:flex-row lg:items-end">
           <div>
-            <p className="type-eyebrow text-[#5B7186]">How We Work With You</p>
+            <p className="type-eyebrow text-[#3D5266]">Vacant or rented</p>
             <h2 className="type-section mt-2 text-[#262924]">
-              Built for vacant and rented homes
+              Care for vacant flats and rented homes
             </h2>
           </div>
 
           <div
-            role="tablist"
+            role="group"
             aria-label="Choose homeowner service pathway"
             className="flex flex-wrap gap-2"
           >
@@ -108,14 +108,13 @@ export function AudiencePathways() {
               return (
                 <button
                   key={key}
-                  role="tab"
                   type="button"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => setSelected(key)}
                   className={`min-h-[42px] rounded-full px-5 text-sm font-semibold transition-colors duration-150 ${
                     active
                       ? "bg-[#262924] text-[#FFFFFF]"
-                      : "border border-[#D8D3C7] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
+                      : "border border-[#DDD9D0] bg-[#FFFFFF] text-[#262924] hover:bg-[#EAE6DD]"
                   }`}
                 >
                   {PATHWAYS[key].tabLabel}
@@ -128,7 +127,7 @@ export function AudiencePathways() {
         <div className="mt-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Editorial Architectural Image Split */}
           <div className="lg:col-span-6">
-            <div className="relative aspect-[16/11] overflow-hidden rounded-[14px] bg-[#EAE6DD]">
+            <div className="relative aspect-[16/11] overflow-hidden rounded-[12px] bg-[#EAE6DD]">
               <Image
                 src={current.photo.src}
                 alt={current.photo.alt}
@@ -137,17 +136,17 @@ export function AudiencePathways() {
                 className="object-cover"
               />
             </div>
-            <p className="mt-3 text-sm text-[#52564F]">{current.caption}</p>
+            <p className="mt-3 text-sm text-[#5C635A]">{current.caption}</p>
           </div>
 
           {/* Hairline-Numbered Editorial Scope Stack */}
           <div className="lg:col-span-6">
-            <p className="type-eyebrow text-[#5B7186]">{current.eyebrow}</p>
+            <p className="type-eyebrow text-[#3D5266]">{current.eyebrow}</p>
             <h3 className="mt-2 text-2xl font-semibold leading-snug text-[#262924] sm:text-[1.75rem]">
               {current.headline}
             </h3>
 
-            <ul className="mt-6 divide-y divide-[#D8D3C7] border-t border-[#D8D3C7]">
+            <ul className="mt-6 divide-y divide-[#DDD9D0] border-t border-[#DDD9D0]">
               {current.points.map((point) => (
                 <li
                   key={point.num}
@@ -160,7 +159,7 @@ export function AudiencePathways() {
                     <p className="text-base font-semibold text-[#262924]">
                       {point.title}
                     </p>
-                    <p className="mt-1 text-sm leading-[1.6] text-[#52564F]">
+                    <p className="mt-1 text-sm leading-[1.6] text-[#5C635A]">
                       {point.detail}
                     </p>
                   </div>

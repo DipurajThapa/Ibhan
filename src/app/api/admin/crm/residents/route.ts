@@ -1,3 +1,5 @@
+import { readJson } from "@/lib/api/readJson";
+import { isValidEmail, isValidPhone, normalizePhone } from "@/lib/api/validation";
 import { requireAdminApi } from "@/lib/auth/session";
 import { crmRepository } from "@/lib/repositories/crmRepository";
 import { NextResponse } from "next/server";
@@ -15,17 +17,17 @@ export async function POST(request: Request) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await readJson(request)) as Record<string, unknown>;
     const fullName = String(body.fullName || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
+    const phone = normalizePhone(String(body.phone || ""));
     const propertyReference = String(body.propertyReference || "").trim();
     const password = String(body.password || "");
 
     if (
       fullName.length < 2 ||
-      !email.includes("@") ||
-      phone.length < 8 ||
+      !isValidEmail(email) ||
+      !isValidPhone(phone) ||
       propertyReference.length < 4 ||
       password.length < 8
     ) {

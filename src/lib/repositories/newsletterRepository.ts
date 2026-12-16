@@ -11,10 +11,8 @@ export interface NewsletterSubscribeInput {
 
 export interface NewsletterSubscribeResult {
   ok: true;
-  status: "subscribed" | "resubscribed" | "already-subscribed";
+  status: "subscribed";
   email: string;
-  unsubscribeToken: string;
-  unsubscribePath: string;
   message: string;
 }
 
@@ -46,7 +44,7 @@ export const newsletterRepository = {
     const existing = db
       .prepare(
         `
-        SELECT id, status, unsubscribe_token
+        SELECT id, status
         FROM newsletter_subscribers
         WHERE email = ?
         LIMIT 1
@@ -54,32 +52,16 @@ export const newsletterRepository = {
       )
       .get(email);
 
-    if (existing) {
-      const token = String(existing.unsubscribe_token);
-      const currentStatus = String(existing.status);
-
-      if (currentStatus === "active") {
-        db.prepare(
-          `
-          UPDATE newsletter_subscribers
-          SET full_name = CASE WHEN ? != '' THEN ? ELSE full_name END,
-              topic_interest = ?
-          WHERE id = ?
+    if (existing && String(existing.status) === "active") {
+      db.prepare(
         `
-        ).run(fullName, fullName, topicInterest, Number(existing.id));
-
-        return {
-          ok: true,
-          status: "already-subscribed",
-          email,
-          unsubscribeToken: token,
-          unsubscribePath: `/newsletter/unsubscribe?token=${encodeURIComponent(token)}`,
-          message:
-            "You are already on Owner Notes. Your preferences have been updated.",
-        };
-      }
-
-      const newToken = randomUUID();
+        UPDATE newsletter_subscribers
+        SET full_name = CASE WHEN ? != '' THEN ? ELSE full_name END,
+            topic_interest = ?
+        WHERE id = ?
+      `
+      ).run(fullName, fullName, topicInterest, Number(existing.id));
+    } else if (existing) {
       db.prepare(
         `
         UPDATE newsletter_subscribers
@@ -98,50 +80,51 @@ export const newsletterRepository = {
         fullName,
         topicInterest,
         input.consentText,
-        newToken,
+        randomUUID(),
         sourcePage,
         now,
         Number(existing.id)
       );
-
-      return {
-        ok: true,
-        status: "resubscribed",
+    } else {
+      db.prepare(
+        `
+        INSERT INTO newsletter_subscribers (
+          email, full_name, topic_interest, consent_given, consent_text,
+          status, unsubscribe_token, source_page, subscribed_at
+        ) VALUES (?, ?, ?, 1, ?, 'active', ?, ?, ?)
+      `
+      ).run(
         email,
-        unsubscribeToken: newToken,
-        unsubscribePath: `/newsletter/unsubscribe?token=${encodeURIComponent(newToken)}`,
-        message:
-          "Welcome back to Owner Notes. You will receive our next monthly note for Joka homeowners.",
-      };
+        fullName,
+        topicInterest,
+        input.consentText,
+        randomUUID(),
+        sourcePage,
+        now
+      );
     }
 
-    const token = randomUUID();
-    db.prepare(
-      `
-      INSERT INTO newsletter_subscribers (
-        email, full_name, topic_interest, consent_given, consent_text,
-        status, unsubscribe_token, source_page, subscribed_at
-      ) VALUES (?, ?, ?, 1, ?, 'active', ?, ?, ?)
-    `
-    ).run(
-      email,
-      fullName,
-      topicInterest,
-      input.consentText,
-      token,
-      sourcePage,
-      now
-    );
-
+    // Same reply in every case, without the unsubscribe token: whoever typed the
+    // address may not own it.
     return {
       ok: true,
       status: "subscribed",
       email,
-      unsubscribeToken: token,
-      unsubscribePath: `/newsletter/unsubscribe?token=${encodeURIComponent(token)}`,
-      message:
-        "You are subscribed to Owner Notes. One calm monthly note on Joka home care, monsoon prep, and society updates.",
+      message: `${email} is on the Owner Notes list: one calm monthly note on Joka home care, monsoon prep, and society updates.`,
     };
+  },
+
+  /** Personal unsubscribe links, for the staff mailing export only. */
+  unsubscribePathsById(): Map<number, string> {
+    const rows = getDb()
+      .prepare("SELECT id, unsubscribe_token FROM newsletter_subscribers")
+      .all();
+    return new Map(
+      rows.map((row) => [
+        Number(row.id),
+        `/newsletter/unsubscribe?token=${encodeURIComponent(String(row.unsubscribe_token))}`,
+      ])
+    );
   },
 
   unsubscribeByToken(token: string): NewsletterUnsubscribeResult {
@@ -191,52 +174,24 @@ export const newsletterRepository = {
     };
   },
 
+  /** Gives the same reply whether or not the address was subscribed. */
   unsubscribeByEmail(email: string): NewsletterUnsubscribeResult {
-    const db = getDb();
     const normalized = email.trim().toLowerCase();
-    const row = db
+    getDb()
       .prepare(
         `
-        SELECT id, email, status
-        FROM newsletter_subscribers
-        WHERE email = ?
-        LIMIT 1
+        UPDATE newsletter_subscribers
+        SET status = 'unsubscribed', unsubscribed_at = ?
+        WHERE email = ? AND status = 'active'
       `
       )
-      .get(normalized);
-
-    if (!row) {
-      return {
-        ok: true,
-        status: "not-found",
-        email: normalized,
-        message:
-          "If that address was subscribed to Owner Notes, it will no longer receive monthly emails.",
-      };
-    }
-
-    if (String(row.status) === "unsubscribed") {
-      return {
-        ok: true,
-        status: "already-unsubscribed",
-        email: normalized,
-        message: `${normalized} is already unsubscribed from Owner Notes.`,
-      };
-    }
-
-    db.prepare(
-      `
-      UPDATE newsletter_subscribers
-      SET status = 'unsubscribed', unsubscribed_at = ?
-      WHERE id = ?
-    `
-    ).run(new Date().toISOString(), Number(row.id));
+      .run(new Date().toISOString(), normalized);
 
     return {
       ok: true,
       status: "unsubscribed",
       email: normalized,
-      message: `${normalized} has been unsubscribed from Owner Notes.`,
+      message: `${normalized} will not receive Owner Notes.`,
     };
   },
 };

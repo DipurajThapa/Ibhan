@@ -1,11 +1,8 @@
+import { csvCell } from "@/lib/api/csv";
 import { requireAdminApi } from "@/lib/auth/session";
 import { LEAD_TYPE_LABELS } from "@/lib/crm/types";
 import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
 import { NextResponse } from "next/server";
-
-function csvCell(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
-}
 
 export async function GET(request: Request) {
   const auth = await requireAdminApi();
