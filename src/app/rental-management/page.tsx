@@ -60,14 +60,34 @@ export default function RentalManagementPage() {
       />
 
       <Section tone="white" title="We do the work, you make the decisions">
-        <ol className="grid gap-8 lg:grid-cols-3">
-          {OWNER_DECISIONS.map((item) => (
-            <li key={item.title} className="border-t-2 border-[#3D5266] pt-5">
-              <h3 className="text-xl font-semibold text-[#262924]">{item.title}</h3>
+        <ol className="grid gap-6 lg:grid-cols-3">
+          {OWNER_DECISIONS.map((item, index) => (
+            <li
+              key={item.title}
+              className="rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE]/55 p-6"
+            >
+              <span className="type-figure inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#EAE6DD] text-sm font-semibold text-[#262924]">
+                {index + 1}
+              </span>
+              <h3 className="mt-4 text-xl font-semibold text-[#262924]">{item.title}</h3>
               <p className="mt-2 text-base leading-[1.65] text-[#5C635A]">{item.detail}</p>
             </li>
           ))}
         </ol>
+
+        <div className="mt-8 flex flex-col justify-between gap-4 rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE] px-6 py-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-base font-semibold text-[#262924]">
+              Looking for a verified flat to rent in Joka?
+            </p>
+            <p className="text-sm text-[#5C635A]">
+              Browse owner-verified rentals or register your requirement for guided viewings.
+            </p>
+          </div>
+          <Link href="/rentals" className="btn btn-outline shrink-0">
+            Browse verified rentals
+          </Link>
+        </div>
       </Section>
 
       <Section
@@ -94,7 +114,10 @@ export default function RentalManagementPage() {
           </>
         }
       >
-        <ServiceTransparencyMatrix matrix={service.matrix} />
+        <ServiceTransparencyMatrix
+          matrix={service.matrix}
+          cta={{ label: "Ask about renting out", href: "#enquire" }}
+        />
       </Section>
 
       <FaqAccordion faqs={service.faqs} tone="white" />

@@ -1,6 +1,6 @@
 import { readJson } from "@/lib/api/readJson";
 import { isValidEmail, isValidPhone, normalizePhone } from "@/lib/api/validation";
-import { requireAdminApi } from "@/lib/auth/session";
+import { requireAdminApi, requireAdminMutationApi } from "@/lib/auth/session";
 import { crmRepository } from "@/lib/repositories/crmRepository";
 import { NextResponse } from "next/server";
 
@@ -13,7 +13,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminApi();
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {

@@ -1,5 +1,10 @@
 import { buildWhatsAppUrl } from "@/config/site";
-import { generateReferenceId, locationFromPhone, NOT_ASKED } from "@/lib/api/validation";
+import {
+  generateReferenceId,
+  locationFromPhone,
+  NOT_ASKED,
+  phoneTail10,
+} from "@/lib/api/validation";
 import {
   LEAD_STAGES,
   LEAD_TYPE_LABELS,
@@ -16,6 +21,9 @@ import {
   type LeadWorkflowResult,
   type TaskStatus,
 } from "@/lib/crm/types";
+import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
+import { buildEnquiryAckEmail } from "@/lib/notifications/email";
+import { agentsRepository } from "@/lib/repositories/agentsRepository";
 import { getDb, inTransaction } from "@/lib/db/client";
 import { syncFormsFromLead } from "@/lib/crm/statusSync";
 import { addWorkingHoursIso } from "@/lib/crm/workingHours";
@@ -41,6 +49,9 @@ function parseJsonRecord(raw: unknown): Record<string, string> {
 
 function inferPersona(input: LeadCreateInput): LeadPersona {
   if (input.persona) return input.persona;
+  if (input.leadType === "rental_enquiry" || input.leadType === "property_visit") {
+    return "prospective_tenant";
+  }
   if (input.ownerLocation === "nri") return "nri_owner";
   if (input.leadType === "rental_assessment") return "landlord";
   if (input.leadType === "maintenance_estimate") return "maintenance_owner";
@@ -69,9 +80,13 @@ export function computeLeadScore(input: LeadCreateInput): {
     input.leadType === "vacant_care_assessment" ||
     input.leadType === "rental_assessment" ||
     input.leadType === "nri_consultation" ||
+    input.leadType === "owner_consultation" ||
+    input.leadType === "property_visit" ||
     input.leadType === "owner_enquiry"
   ) {
     score += 30;
+  } else if (input.leadType === "rental_enquiry") {
+    score += 25;
   } else if (input.leadType === "maintenance_estimate") {
     score += input.urgency === "urgent" ? 40 : 25;
   } else if (input.leadType === "quick_callback") {
@@ -89,7 +104,6 @@ export function computeLeadScore(input: LeadCreateInput): {
   }
 
   if (input.email && input.email.includes("@")) score += 10;
-  if (input.whatsappConsent) score += 5;
 
   score = Math.min(100, Math.max(20, score));
 
@@ -111,7 +125,11 @@ export function routeLeadCoordinator(
   if (input.leadType === "maintenance_estimate") {
     return "Joka Repairs Team";
   }
-  if (input.leadType === "rental_assessment") {
+  if (
+    input.leadType === "rental_assessment" ||
+    input.leadType === "rental_enquiry" ||
+    input.leadType === "property_visit"
+  ) {
     return "Joka Rentals Team";
   }
   if (
@@ -126,6 +144,10 @@ export function routeLeadCoordinator(
 
 function recommendServicePlan(input: LeadCreateInput): string {
   switch (input.leadType) {
+    case "rental_enquiry":
+      return "Rental Shortlist & Guided Property Visits";
+    case "property_visit":
+      return "Scheduled Guided Property Visit";
     case "rental_assessment":
       return "Full Rental & Tenancy Management (Society NOC, KYC, Move-in Inventory)";
     case "maintenance_estimate":
@@ -152,10 +174,17 @@ function buildAutomatedTasks(
   const twoDayDue = addWorkingHoursIso(now, 48);
 
   const label = LEAD_TYPE_LABELS[input.leadType] || "Owner Enquiry";
+  const hasEmail = Boolean(input.email && input.email.includes("@"));
+  const ackChannel = input.whatsappConsent
+    ? { taskType: "whatsapp_ack", channelLabel: "WhatsApp" }
+    : hasEmail
+      ? { taskType: "email_ack", channelLabel: "email" }
+      : { taskType: "callback_ack", channelLabel: "phone callback" };
+
   const tasks: Array<{ title: string; taskType: string; dueAt: string }> = [
     {
-      title: `Send ${slaHours}-hr ${label} acknowledgement to ${input.fullName} (${input.locality})`,
-      taskType: "whatsapp_ack",
+      title: `Send ${slaHours}-hr ${label} ${ackChannel.channelLabel} acknowledgement to ${input.fullName} (${input.locality})`,
+      taskType: ackChannel.taskType,
       dueAt: ackDue,
     },
   ];
@@ -294,26 +323,34 @@ function saveLead(
   const nowIso = now.toISOString();
 
   const { score, priority, slaHours, persona } = computeLeadScore(input);
-  const coordinator = routeLeadCoordinator(input, priority);
+  const matchedAgent = agentsRepository.selectAgentForLead(
+    input.locality,
+    input.leadType
+  );
+  const coordinator = matchedAgent?.matchedRule
+    ? matchedAgent.fullName
+    : routeLeadCoordinator(input, priority);
   const tasks = buildAutomatedTasks(input, coordinator, slaHours, now);
   const nextFollowUpAt = tasks[0]?.dueAt || addWorkingHoursIso(now, slaHours);
   const nextAction = tasks[0]?.title || `Follow up with ${input.fullName}`;
   const recommendedPlan = recommendServicePlan(input);
 
-  // Detect returning lead by phone or email
+  // Detect returning lead across full CRM history by normalized phone tail or email
   const cleanPhone = input.phone.trim();
   const cleanEmail = (input.email || "").trim().toLowerCase();
-  const existingPrior = cleanEmail
-    ? db
-        .prepare(
-          "SELECT reference_id FROM crm_leads WHERE phone = ? OR (email != '' AND LOWER(email) = ?) ORDER BY id DESC LIMIT 1"
-        )
-        .get(cleanPhone, cleanEmail)
-    : db
-        .prepare(
-          "SELECT reference_id FROM crm_leads WHERE phone = ? ORDER BY id DESC LIMIT 1"
-        )
-        .get(cleanPhone);
+  const phoneTail = phoneTail10(cleanPhone);
+  const existingPrior = db
+    .prepare(
+      `SELECT reference_id, phone, email
+       FROM crm_leads
+       WHERE (? != '' AND LOWER(TRIM(email)) = ?)
+          OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
+       ORDER BY id DESC
+       LIMIT 1`
+    )
+    .get(cleanEmail, cleanEmail, phoneTail, phoneTail) as
+    | { reference_id?: string }
+    | undefined;
 
   const info = db
     .prepare(
@@ -322,9 +359,9 @@ function saveLead(
         reference_id, lead_type, persona, source_page, full_name, phone, email,
         locality, property_type, configuration, owner_location, urgency,
         metadata_json, notes, whatsapp_consent, lead_score, priority, stage,
-        assigned_coordinator, next_action, next_follow_up_at, staff_notes,
+        assigned_coordinator, assigned_agent_id, next_action, next_follow_up_at, staff_notes,
         webhook_synced, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, '', 0, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, '', 0, ?, ?)
     `
     )
     .run(
@@ -346,6 +383,7 @@ function saveLead(
       score,
       priority,
       coordinator,
+      matchedAgent?.id ?? null,
       nextAction,
       nextFollowUpAt,
       nowIso,
@@ -353,6 +391,25 @@ function saveLead(
     );
 
   const leadId = Number(info.lastInsertRowid);
+
+  // Sync Stage 03/04 rental pipeline state & listing link automatically
+  if (input.leadType === "rental_enquiry" || input.leadType === "property_visit") {
+    const initialRentalStage =
+      input.leadType === "property_visit" ? "visit_scheduled" : "new_enquiry";
+    const listingSlug = input.metadata?.listingSlug?.trim();
+    const matchedListing = listingSlug
+      ? db
+          .prepare("SELECT id FROM rental_listings WHERE slug = ? LIMIT 1")
+          .get(listingSlug)
+      : undefined;
+    db.prepare(
+      "UPDATE crm_leads SET rental_stage = ?, listing_id = COALESCE(?, listing_id) WHERE id = ?"
+    ).run(
+      initialRentalStage,
+      matchedListing?.id ? Number(matchedListing.id) : null,
+      leadId
+    );
+  }
 
   const insertActivity = db.prepare(
     `
@@ -411,6 +468,23 @@ function saveLead(
     JSON.stringify({ count: String(tasks.length) }),
     nowIso
   );
+
+  if (cleanEmail) {
+    const ackEmail = buildEnquiryAckEmail({
+      fullName: input.fullName.trim(),
+      referenceId,
+      locality: input.locality.trim(),
+      coordinatorName: coordinator,
+    });
+    enqueueAutomationJob({
+      idempotencyKey: `lead-ack:${referenceId}`,
+      eventType: "enquiry_received",
+      entityId: referenceId,
+      channel: "email",
+      recipient: cleanEmail,
+      payload: ackEmail,
+    });
+  }
 
   // Mirror to the external CRM or Google Sheet if configured
   const mirror = () => mirrorToWebhook(

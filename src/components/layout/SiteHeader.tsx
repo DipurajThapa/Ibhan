@@ -1,6 +1,7 @@
 "use client";
 
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { CallbackModal } from "@/components/forms/CallbackModal";
 import { PRIMARY_NAV } from "@/config/site";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
@@ -14,6 +15,7 @@ export function SiteHeader() {
   const inBlog = useSelectedLayoutSegment() === "blog";
   const [scrolled, setScrolled] = useState(false);
   const [openForPath, setOpenForPath] = useState<string | null>(null);
+  const [callbackOpen, setCallbackOpen] = useState(false);
   const mobileOpen = openForPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -82,13 +84,14 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-3">
-          <Link
-            href="/contact"
-            className="hidden min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full bg-[#262924] px-6 py-2.5 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-150 hover:bg-[#3D5266] lg:inline-flex"
+          <button
+            type="button"
+            onClick={() => setCallbackOpen(true)}
+            className="hidden min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-[#262924] px-6 py-2.5 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-150 hover:bg-[#3D5266] lg:inline-flex"
           >
             <span>Talk to us</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          </button>
 
           <button
             ref={menuButtonRef}
@@ -142,24 +145,26 @@ export function SiteHeader() {
                 </Link>
               );
             })}
-            <Link
-              href="/tenant-support"
-              onClick={() => setOpenForPath(null)}
-              className="flex min-h-[48px] items-center justify-between border-b border-[#DDD9D0] px-1 text-base font-medium text-[#262924]"
-            >
-              <span>Resident Portal</span>
-            </Link>
-            <Link
-              href="/contact"
-              onClick={() => setOpenForPath(null)}
+            <button
+              type="button"
+              onClick={() => {
+                setOpenForPath(null);
+                setCallbackOpen(true);
+              }}
               className="mt-4 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#262924] px-6 text-base font-semibold text-[#FFFFFF] transition-colors duration-150 hover:bg-[#3D5266]"
             >
               <span>Talk to us</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </button>
           </nav>
         </div>
       )}
+
+      <CallbackModal
+        open={callbackOpen}
+        onClose={() => setCallbackOpen(false)}
+        sourcePage={pathname || "/"}
+      />
     </header>
   );
 }

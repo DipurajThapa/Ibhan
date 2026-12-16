@@ -1,6 +1,6 @@
 import { DUPLICATE_TITLE_ERROR, findPublishProblem } from "@/lib/blog/publishRules";
 import { readJson } from "@/lib/api/readJson";
-import { requireAdminApi } from "@/lib/auth/session";
+import { requireAdminMutationApi } from "@/lib/auth/session";
 import { cleanSections } from "@/lib/blog/sections";
 import type { BlogPostInput, BlogPostStatus } from "@/lib/blog/types";
 import { blogRepository } from "@/lib/repositories/blogRepository";
@@ -15,7 +15,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAdminApi();
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -99,10 +99,10 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAdminApi();
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;

@@ -15,10 +15,11 @@ export function fetchOrExplain(
 export async function postJson<T>(
   url: string,
   payload: unknown,
-  fallback: string
+  fallback: string,
+  method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST"
 ): Promise<T> {
   const response = await fetchOrExplain(url, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });

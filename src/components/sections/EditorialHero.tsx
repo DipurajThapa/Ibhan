@@ -12,8 +12,8 @@ const PROMISES = [
 export function EditorialHero() {
   return (
     <section className="relative overflow-hidden bg-[#F5F3EE]">
-      <div className="relative mx-auto max-w-[1440px] lg:min-h-[620px]">
-        <div className="relative h-[260px] w-full sm:h-[380px] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[74%]">
+      <div className="relative mx-auto max-w-[1440px] lg:min-h-[560px]">
+        <div className="relative h-[260px] w-full sm:h-[360px] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[74%]">
           <Image
             src={MEDIA_ASSETS.heroEditorialInterior.src}
             alt={MEDIA_ASSETS.heroEditorialInterior.alt}
@@ -38,7 +38,7 @@ export function EditorialHero() {
           />
         </div>
 
-        <div className="relative z-10 mx-auto flex max-w-[1320px] flex-col justify-center px-5 pb-12 pt-6 sm:px-8 lg:min-h-[620px] lg:px-10 lg:py-14">
+        <div className="relative z-10 mx-auto flex max-w-[1320px] flex-col justify-center px-5 pb-10 pt-5 sm:px-8 lg:min-h-[560px] lg:px-10 lg:py-12">
           <div className="max-w-[560px]">
             <p className="type-eyebrow text-[#3D5266]">Property management in Joka, Kolkata</p>
             <h1 className="mt-4 text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[#262924] sm:text-[3.25rem] lg:text-[3.75rem]">

@@ -1,5 +1,5 @@
 import { readJson } from "@/lib/api/readJson";
-import { requireAdminApi } from "@/lib/auth/session";
+import { requireAdminMutationApi } from "@/lib/auth/session";
 import { LEAD_STAGES, type LeadStage } from "@/lib/crm/types";
 import { crmWorkflowRepo } from "@/lib/crm/workflowEngine";
 import { NextResponse } from "next/server";
@@ -8,7 +8,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAdminApi();
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;

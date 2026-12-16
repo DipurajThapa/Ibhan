@@ -11,6 +11,7 @@ import {
   authenticateCredentials,
   createSession,
 } from "@/lib/auth/session";
+import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
 const MAX_ATTEMPTS_PER_VISITOR = 10;
@@ -77,6 +78,12 @@ export async function POST(request: Request) {
 
     const user = authenticateCredentials(email, password);
     if (!user) {
+      recordSecurityEvent({
+        eventType: "auth_login_failed",
+        actor: email.toLowerCase().slice(0, 120),
+        target: "/api/auth/login",
+        details: "Invalid credentials or inactive account",
+      });
       return NextResponse.json(
         {
           ok: false,

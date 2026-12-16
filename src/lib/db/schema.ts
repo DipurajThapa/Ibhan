@@ -190,6 +190,375 @@ export function applySchema(db: SqliteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_crm_tasks_status_due
       ON crm_follow_up_tasks (status, due_at ASC);
+
+    CREATE TABLE IF NOT EXISTS security_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      target TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_security_audit_created_at
+      ON security_audit_logs (created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS webhook_deliveries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      reference_id TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      last_error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_status
+      ON webhook_deliveries (status, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS rental_listings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      society TEXT NOT NULL,
+      locality TEXT NOT NULL,
+      configuration TEXT NOT NULL,
+      area_sqft INTEGER NOT NULL DEFAULT 0,
+      furnishing TEXT NOT NULL DEFAULT 'semi-furnished',
+      monthly_rent INTEGER NOT NULL,
+      security_deposit INTEGER NOT NULL DEFAULT 0,
+      maintenance_charges TEXT NOT NULL DEFAULT '',
+      available_from TEXT NOT NULL DEFAULT '',
+      eligibility TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      amenities_json TEXT NOT NULL DEFAULT '[]',
+      nearby_json TEXT NOT NULL DEFAULT '[]',
+      photos_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'draft',
+      verified INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_rental_listings_status
+      ON rental_listings (status, verified, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS appointments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_id TEXT NOT NULL UNIQUE,
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      appointment_type TEXT NOT NULL,
+      listing_slug TEXT NOT NULL DEFAULT '',
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      locality TEXT NOT NULL,
+      scheduled_date TEXT NOT NULL,
+      time_slot TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      reminder_status TEXT NOT NULL DEFAULT 'pending',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_appointments_slot
+      ON appointments (scheduled_date, time_slot, status);
+
+    CREATE TABLE IF NOT EXISTS funnel_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_name TEXT NOT NULL,
+      page_path TEXT NOT NULL,
+      entity_slug TEXT NOT NULL DEFAULT '',
+      utm_source TEXT NOT NULL DEFAULT '',
+      utm_medium TEXT NOT NULL DEFAULT '',
+      utm_campaign TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_funnel_events_name_date
+      ON funnel_events (event_name, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      society TEXT NOT NULL,
+      locality TEXT NOT NULL,
+      unit_number TEXT NOT NULL DEFAULT '',
+      configuration TEXT NOT NULL DEFAULT '',
+      service_package TEXT NOT NULL DEFAULT 'vacant_care',
+      visit_frequency TEXT NOT NULL DEFAULT 'monthly',
+      status TEXT NOT NULL DEFAULT 'onboarding',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_properties_status
+      ON properties (status, locality);
+
+    CREATE TABLE IF NOT EXISTS property_stakeholders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      stakeholder_role TEXT NOT NULL,
+      can_approve_expenses INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      UNIQUE(property_id, user_id, stakeholder_role)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_stakeholders_user
+      ON property_stakeholders (user_id, active);
+
+    CREATE TABLE IF NOT EXISTS tenancies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      tenant_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      monthly_rent INTEGER NOT NULL DEFAULT 0,
+      security_deposit INTEGER NOT NULL DEFAULT 0,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tenancies_property_status
+      ON tenancies (property_id, status, end_date);
+
+    CREATE TABLE IF NOT EXISTS automation_jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      event_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'email',
+      recipient TEXT NOT NULL DEFAULT '',
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      last_error TEXT NOT NULL DEFAULT '',
+      scheduled_for TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_automation_jobs_status_sched
+      ON automation_jobs (status, scheduled_for ASC);
+
+    CREATE TABLE IF NOT EXISTS agent_routing_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      locality_pattern TEXT NOT NULL,
+      service_type TEXT NOT NULL DEFAULT 'all',
+      agent_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      priority_order INTEGER NOT NULL DEFAULT 10,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS consultations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL,
+      agent_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      outcome TEXT NOT NULL,
+      requirements TEXT NOT NULL DEFAULT '',
+      objections TEXT NOT NULL DEFAULT '',
+      quoted_package TEXT NOT NULL DEFAULT '',
+      next_action TEXT NOT NULL DEFAULT '',
+      follow_up_date TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_consultations_lead_date
+      ON consultations (lead_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS agreements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_id TEXT NOT NULL UNIQUE,
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      template_type TEXT NOT NULL,
+      template_version TEXT NOT NULL DEFAULT 'v1.0',
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL DEFAULT '',
+      customer_phone TEXT NOT NULL,
+      property_summary TEXT NOT NULL,
+      monthly_fee INTEGER NOT NULL DEFAULT 0,
+      rendered_body TEXT NOT NULL,
+      document_hash TEXT NOT NULL,
+      sign_token TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'issued',
+      signed_by_name TEXT NOT NULL DEFAULT '',
+      signed_ip TEXT NOT NULL DEFAULT '',
+      signed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agreements_lead
+      ON agreements (lead_id, status);
+
+    CREATE TABLE IF NOT EXISTS payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_id TEXT NOT NULL UNIQUE,
+      agreement_id INTEGER REFERENCES agreements(id) ON DELETE SET NULL,
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      purpose TEXT NOT NULL DEFAULT 'onboarding_fee',
+      amount_inr INTEGER NOT NULL,
+      upi_vpa TEXT NOT NULL,
+      upi_uri TEXT NOT NULL,
+      customer_utr TEXT NOT NULL DEFAULT '',
+      payment_token TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'requested',
+      verified_by TEXT NOT NULL DEFAULT '',
+      verified_at TEXT NOT NULL DEFAULT '',
+      receipt_number TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_payments_lead_status
+      ON payments (lead_id, status);
+
+    CREATE TABLE IF NOT EXISTS onboarding_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      completed_by TEXT NOT NULL DEFAULT '',
+      completed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_onboarding_tasks_property
+      ON onboarding_tasks (property_id, status);
+
+    CREATE TABLE IF NOT EXISTS rental_applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_id TEXT NOT NULL UNIQUE,
+      listing_id INTEGER NOT NULL REFERENCES rental_listings(id) ON DELETE CASCADE,
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      applicant_name TEXT NOT NULL,
+      applicant_email TEXT NOT NULL DEFAULT '',
+      applicant_phone TEXT NOT NULL,
+      occupant_count INTEGER NOT NULL DEFAULT 1,
+      occupation TEXT NOT NULL DEFAULT '',
+      desired_move_in TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'submitted',
+      owner_decision_by TEXT NOT NULL DEFAULT '',
+      owner_decision_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_rental_apps_listing_status
+      ON rental_applications (listing_id, status);
+
+    CREATE TABLE IF NOT EXISTS inspections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      agent_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      visit_date TEXT NOT NULL,
+      meter_reading TEXT NOT NULL DEFAULT '',
+      checklist_json TEXT NOT NULL DEFAULT '{}',
+      summary TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'published',
+      published_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_inspections_property_date
+      ON inspections (property_id, visit_date DESC);
+
+    CREATE TABLE IF NOT EXISTS owner_approvals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      tenant_request_id INTEGER REFERENCES tenant_requests(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      quoted_amount_inr INTEGER NOT NULL,
+      vendor_name TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      decided_by TEXT NOT NULL DEFAULT '',
+      decided_at TEXT NOT NULL DEFAULT '',
+      decision_notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_owner_approvals_property_status
+      ON owner_approvals (property_id, status);
+
+    CREATE TABLE IF NOT EXISTS monthly_statements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      period_month TEXT NOT NULL,
+      rent_received_inr INTEGER NOT NULL DEFAULT 0,
+      management_fee_inr INTEGER NOT NULL DEFAULT 0,
+      approved_repairs_inr INTEGER NOT NULL DEFAULT 0,
+      inspections_count INTEGER NOT NULL DEFAULT 0,
+      summary_notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'published',
+      published_by TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      UNIQUE(property_id, period_month)
+    );
+
+    CREATE TABLE IF NOT EXISTS rental_offers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      listing_id INTEGER NOT NULL REFERENCES rental_listings(id) ON DELETE CASCADE,
+      offered_by TEXT NOT NULL DEFAULT 'tenant',
+      proposed_rent INTEGER NOT NULL,
+      proposed_deposit INTEGER NOT NULL DEFAULT 0,
+      proposed_move_in TEXT NOT NULL DEFAULT '',
+      conditions TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      decided_by TEXT NOT NULL DEFAULT '',
+      decided_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_rental_offers_listing
+      ON rental_offers (listing_id, lead_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS property_reservations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      listing_id INTEGER NOT NULL REFERENCES rental_listings(id) ON DELETE CASCADE,
+      application_id INTEGER REFERENCES rental_applications(id) ON DELETE SET NULL,
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      reserved_by TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_reservations_listing_status
+      ON property_reservations (listing_id, status, expires_at);
+
+    CREATE TABLE IF NOT EXISTS handover_checklists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenancy_id INTEGER NOT NULL UNIQUE REFERENCES tenancies(id) ON DELETE CASCADE,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      inspection_done INTEGER NOT NULL DEFAULT 0,
+      inventory_recorded INTEGER NOT NULL DEFAULT 0,
+      keys_handed_over INTEGER NOT NULL DEFAULT 0,
+      meter_reading TEXT NOT NULL DEFAULT '',
+      documents_verified INTEGER NOT NULL DEFAULT 0,
+      tenant_acknowledged INTEGER NOT NULL DEFAULT 0,
+      outstanding_actions TEXT NOT NULL DEFAULT '',
+      completed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -203,6 +572,31 @@ export function applySchema(db: SqliteDatabase): void {
 
   ensureColumn(db, "callback_requests", "staff_notes", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "callback_requests", "updated_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "webhook_deliveries", "payload_json", "TEXT NOT NULL DEFAULT '{}'");
+  ensureColumn(db, "crm_leads", "assigned_agent_id", "INTEGER");
+  ensureColumn(db, "crm_leads", "converted_user_id", "INTEGER");
+  ensureColumn(db, "crm_leads", "converted_property_id", "INTEGER");
+  ensureColumn(db, "appointments", "agent_id", "INTEGER");
+  ensureColumn(db, "appointments", "manage_token", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "rental_listings", "property_id", "INTEGER");
+  ensureColumn(db, "rental_listings", "owner_auth_confirmed", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "rental_listings", "confidential_owner_json", "TEXT NOT NULL DEFAULT '{}'");
+  ensureColumn(db, "rental_listings", "brokerage_terms", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "rental_listings", "video_tour_url", "TEXT NOT NULL DEFAULT ''");
+
+  ensureColumn(db, "crm_leads", "lost_reason", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "listing_id", "INTEGER");
+  ensureColumn(db, "crm_leads", "rental_stage", "TEXT NOT NULL DEFAULT ''");
+
+  ensureColumn(db, "appointments", "attended", "INTEGER");
+  ensureColumn(db, "appointments", "visit_feedback_json", "TEXT NOT NULL DEFAULT '{}'");
+
+  ensureColumn(db, "rental_applications", "verification_status", "TEXT NOT NULL DEFAULT 'pending'");
+  ensureColumn(db, "rental_applications", "verification_notes", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "rental_applications", "lead_id", "INTEGER");
+
+  ensureColumn(db, "payments", "recipient_type", "TEXT NOT NULL DEFAULT 'ibhan'");
+  ensureColumn(db, "agreements", "security_deposit", "INTEGER NOT NULL DEFAULT 0");
 
   db.exec(
     "CREATE INDEX IF NOT EXISTS idx_tenant_requests_user_id ON tenant_requests (user_id, created_at DESC);"

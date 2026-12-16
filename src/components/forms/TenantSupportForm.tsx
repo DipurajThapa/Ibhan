@@ -132,7 +132,7 @@ export function TenantSupportForm({
   }
 
   if (referenceId) {
-    const waText = `Resident Request ${referenceId} — ${tenantName} (${propertyReference}). Category: ${issueCategory}, Urgency: ${urgency}.`;
+    const waText = `Resident Request ${referenceId}: ${tenantName} (${propertyReference}). Category: ${issueCategory}, Urgency: ${urgency}.`;
 
     return (
       <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">

@@ -9,7 +9,6 @@ import { MEDIA_ASSETS } from "@/config/media";
 import { SERVICES_DATA } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { serviceSchema } from "@/lib/seo/structuredData";
-import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -25,6 +24,25 @@ export const metadata = pageMetadata({
     "Regular visits for vacant flats, help for family homes and supervised repairs in Godrej Se7en, DTC Southern Heights, PS The 102 and across Joka.",
   path: PATH,
 });
+
+const OWNER_SEGMENTS = [
+  {
+    title: "Individual and family owners",
+    detail: "You get one local person in Joka who handles routine visits, bills, and repairs without you chasing technicians.",
+  },
+  {
+    title: "Joint and co-owners",
+    detail: "Every co-owner receives the same dated visit photos, written repair quotes, and monthly statements so decisions stay clear.",
+  },
+  {
+    title: "NRIs and outstation owners",
+    detail: "We visit on fixed days, keep your keys safely in Joka, deal with the society office, and update you on WhatsApp or email.",
+  },
+  {
+    title: "Multi-flat investors",
+    detail: "Keep every flat maintained, ready for monsoon, and prepared for the next tenant from one local operations desk.",
+  },
+] as const;
 
 const REPAIR_TYPES = [
   {
@@ -80,6 +98,18 @@ export default function PropertyManagementPage() {
             text="For parents or family living in the home. They get one local contact for repairs, society matters and bill dates, and we hold spare keys when they travel."
           />
         </div>
+
+        <div className="mt-8 grid gap-4 border-t border-[#DDD9D0] pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          {OWNER_SEGMENTS.map((segment) => (
+            <div
+              key={segment.title}
+              className="rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE]/60 p-5"
+            >
+              <h3 className="text-base font-semibold text-[#262924]">{segment.title}</h3>
+              <p className="mt-1.5 text-sm leading-[1.6] text-[#5C635A]">{segment.detail}</p>
+            </div>
+          ))}
+        </div>
       </Section>
 
       <Section
@@ -98,7 +128,10 @@ export default function PropertyManagementPage() {
           </>
         }
       >
-        <ServiceTransparencyMatrix matrix={propertyService.matrix} />
+        <ServiceTransparencyMatrix
+          matrix={propertyService.matrix}
+          cta={{ label: "Ask about property care", href: "#enquire" }}
+        />
       </Section>
 
       <Section
@@ -107,33 +140,34 @@ export default function PropertyManagementPage() {
         title="Repairs you approve before they start"
         text="We look at the fault in person, send you a written quote and stay with the technician until the work is done and photographed."
       >
-        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-          <div className="relative aspect-[16/10] overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD]">
+        <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="relative aspect-[16/10] overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD] lg:col-span-5 lg:aspect-auto lg:min-h-[280px]">
             <Image
               src={MEDIA_ASSETS.plumbingDetail.src}
               alt={MEDIA_ASSETS.plumbingDetail.alt}
               fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
+              sizes="(max-width: 1024px) 100vw, 42vw"
               className="object-cover"
             />
           </div>
-          <ul className="space-y-5">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
             {REPAIR_TYPES.map((type) => (
-              <li key={type.title}>
+              <li
+                key={type.title}
+                className="flex flex-col justify-center rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE]/60 p-5"
+              >
                 <h3 className="text-lg font-semibold text-[#262924]">{type.title}</h3>
-                <p className="mt-0.5 text-base leading-[1.65] text-[#5C635A]">{type.detail}</p>
+                <p className="mt-1.5 text-sm leading-[1.6] text-[#5C635A]">{type.detail}</p>
               </li>
             ))}
           </ul>
         </div>
 
-        <h3 className="mb-6 mt-12 text-2xl font-semibold text-[#262924]">What repairs cover</h3>
-        <ServiceTransparencyMatrix matrix={maintenanceService.matrix} />
-
-        <Link href="#enquire" className="btn btn-dark mt-8">
-          <span>Ask for a repair quote</span>
-          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-        </Link>
+        <h3 className="mb-5 mt-10 text-2xl font-semibold text-[#262924]">What repairs cover</h3>
+        <ServiceTransparencyMatrix
+          matrix={maintenanceService.matrix}
+          cta={{ label: "Ask for a repair quote", href: "#enquire" }}
+        />
       </Section>
 
       <FaqAccordion faqs={FAQS} />
@@ -154,6 +188,10 @@ export default function PropertyManagementPage() {
             {
               label: "Help with a family home",
               send: { leadType: "vacant_care_assessment", persona: "resident_family" },
+            },
+            {
+              label: "Jointly owned or multiple flats",
+              send: { leadType: "vacant_care_assessment", persona: "portfolio_investor" },
             },
             {
               label: "A repair quote",

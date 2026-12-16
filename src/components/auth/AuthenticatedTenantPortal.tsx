@@ -9,9 +9,20 @@ import { AlertTriangle, Check, Clock, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+interface ActiveTenancySummary {
+  id: number;
+  monthlyRent: number;
+  securityDeposit: number;
+  startDate: string;
+  endDate: string;
+  status: string;
+  propertyLabel: string;
+}
+
 interface AuthenticatedTenantPortalProps {
   user: AuthUser;
   initialRequests: TenantRequestRecord[];
+  activeTenancy?: ActiveTenancySummary | null;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -27,6 +38,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 export function AuthenticatedTenantPortal({
   user,
   initialRequests,
+  activeTenancy,
 }: AuthenticatedTenantPortalProps) {
   const router = useRouter();
   const [requests, setRequests] = useState<TenantRequestRecord[]>(initialRequests);
@@ -63,6 +75,44 @@ export function AuthenticatedTenantPortal({
           <span>{signingOut ? "Signing out..." : "Sign out"}</span>
         </button>
       </div>
+
+      {/* Active Tenancy Details (when linked to an onboarded tenancy) */}
+      {activeTenancy && (
+        <div className="grid gap-4 rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-5 sm:grid-cols-4 sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5C635A]">
+              Active tenancy
+            </p>
+            <p className="mt-1 text-sm font-semibold text-[#262924]">
+              {activeTenancy.propertyLabel}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5C635A]">
+              Monthly rent
+            </p>
+            <p className="type-figure mt-1 text-base font-semibold text-[#262924]">
+              ₹{activeTenancy.monthlyRent.toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5C635A]">
+              Security deposit
+            </p>
+            <p className="type-figure mt-1 text-base font-semibold text-[#262924]">
+              ₹{activeTenancy.securityDeposit.toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5C635A]">
+              Agreement period
+            </p>
+            <p className="type-figure mt-1 text-sm font-semibold text-[#262924]">
+              {activeTenancy.startDate} to {activeTenancy.endDate}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-7">
@@ -175,7 +225,7 @@ export function AuthenticatedTenantPortal({
               <WhatsAppButton
                 variant="primary"
                 label="Urgent WhatsApp Help"
-                message={`Urgent Resident Request — ${user.fullName} (${user.propertyReference}) needs immediate help.`}
+                message={`Urgent Resident Request: ${user.fullName} (${user.propertyReference}) needs immediate help.`}
               />
             </div>
           </div>

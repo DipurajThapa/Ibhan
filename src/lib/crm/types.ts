@@ -4,6 +4,9 @@ export const LEAD_TYPES = [
   "vacant_care_assessment",
   "maintenance_estimate",
   "rental_assessment",
+  "rental_enquiry",
+  "property_visit",
+  "owner_consultation",
   "nri_consultation",
   "blog_checklist_lead",
   "owner_enquiry",
@@ -16,6 +19,9 @@ export const LEAD_TYPE_LABELS: Record<LeadType, string> = {
   vacant_care_assessment: "Property Care Assessment",
   maintenance_estimate: "Maintenance Estimate",
   rental_assessment: "Rental Readiness Assessment",
+  rental_enquiry: "Tenant Rental Enquiry",
+  property_visit: "Property Visit Booking",
+  owner_consultation: "Owner Consultation",
   nri_consultation: "15-minute Call Request",
   blog_checklist_lead: "Checklist Request",
   owner_enquiry: "Contact Form Enquiry",
@@ -50,19 +56,25 @@ export type LeadPriority = (typeof LEAD_PRIORITIES)[number];
 export const LEAD_PERSONAS = [
   "nri_owner",
   "vacant_investor",
+  "joint_owner",
+  "portfolio_investor",
   "landlord",
   "maintenance_owner",
   "resident_family",
+  "prospective_tenant",
 ] as const;
 
 export type LeadPersona = (typeof LEAD_PERSONAS)[number];
 
 export const LEAD_PERSONA_LABELS: Record<LeadPersona, string> = {
   nri_owner: "NRI / Outstation Owner",
-  vacant_investor: "Vacant Flat Investor",
+  vacant_investor: "Individual / Vacant Owner",
+  joint_owner: "Joint / Co-Owners",
+  portfolio_investor: "Portfolio Investor",
   landlord: "Rental / Landlord",
   maintenance_owner: "Repair & Upkeep",
   resident_family: "Occupied Family Home",
+  prospective_tenant: "Prospective Tenant",
 };
 
 export const TASK_STATUSES = ["pending", "completed", "skipped"] as const;

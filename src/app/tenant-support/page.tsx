@@ -2,6 +2,7 @@ import { AuthenticatedTenantPortal } from "@/components/auth/AuthenticatedTenant
 import { TenantSignInForm } from "@/components/auth/TenantSignInForm";
 import { PageHero } from "@/components/sections/PageHero";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { operationsRepository } from "@/lib/repositories/operationsRepository";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
@@ -21,8 +22,13 @@ async function TenantPortalGate() {
   }
 
   const initialRequests = sqliteSubmissionRepo.listTenantRequestsByUser(user.id);
+  const activeTenancy = operationsRepository.getActiveTenancyForResident(user.id);
   return (
-    <AuthenticatedTenantPortal user={user} initialRequests={initialRequests} />
+    <AuthenticatedTenantPortal
+      user={user}
+      initialRequests={initialRequests}
+      activeTenancy={activeTenancy}
+    />
   );
 }
 
@@ -34,8 +40,8 @@ export default function TenantSupportPage() {
           { label: "Home", href: "/" },
           { label: "Resident Portal" },
         ]}
-        title="Something need attention? Sign in to log it."
-        intro="For current residents living in Ibhan-managed homes in Joka. Sign in to submit repair requests and view live updates."
+        title="Resident Portal and Repair Requests"
+        intro="For current residents living in Ibhan-managed homes in Joka. Log maintenance issues, check repair progress, and reach our local desk for urgent leaks or power faults."
       />
 
       <section className="bg-[#F5F3EE] pb-14 sm:pb-20">

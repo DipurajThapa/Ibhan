@@ -25,6 +25,7 @@ export const SITE_CONFIG = {
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Property Management", href: "/property-management" },
   { label: "Rental Management", href: "/rental-management" },
+  { label: "Rental Properties", href: "/rentals" },
   { label: "Blog", href: "/blog" },
   { label: "About Ibhan", href: "/about" },
 ];
@@ -33,13 +34,16 @@ export const FOOTER_NAV = {
   services: [
     { label: "Property Management", href: "/property-management" },
     { label: "Rental Management", href: "/rental-management" },
+    { label: "Rental Properties", href: "/rentals" },
     { label: "Blog and Owner Guides", href: "/blog" },
   ],
   company: [
     { label: "Home", href: "/" },
     { label: "About Ibhan", href: "/about" },
     { label: "Contact", href: "/contact" },
+    { label: "Owner Portal", href: "/owner" },
     { label: "Resident Portal", href: "/tenant-support" },
+    { label: "Coordinator sign in", href: "/agent" },
     { label: "Staff sign in", href: "/admin" },
   ],
 };

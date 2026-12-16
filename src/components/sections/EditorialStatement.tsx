@@ -22,19 +22,19 @@ export function EditorialStatement() {
     useState<(typeof PROOF_TABS)[number]["id"]>("visit");
 
   return (
-    <section className="bg-[#262924] py-14 text-[#F5F3EE] sm:py-20">
+    <section className="bg-[#262924] py-12 text-[#F5F3EE] sm:py-16">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div>
           <h2 className="type-section text-[#F5F3EE]">
             What you receive every month
           </h2>
-          <p className="measure-prose mt-3 text-base leading-[1.65] text-[#B8BDB3]">
+          <p className="mt-2.5 max-w-4xl text-base leading-[1.65] text-[#B8BDB3]">
             Dated photos from each visit, a written quote before money is spent,
             and a one-page statement. These samples show the format.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
           <div
             role="group"
             aria-label="Preview owner proof formats"

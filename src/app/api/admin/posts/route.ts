@@ -1,5 +1,5 @@
 import { readJson } from "@/lib/api/readJson";
-import { requireAdminApi } from "@/lib/auth/session";
+import { requireAdminApi, requireAdminMutationApi } from "@/lib/auth/session";
 import { DUPLICATE_TITLE_ERROR, findPublishProblem } from "@/lib/blog/publishRules";
 import { cleanSections } from "@/lib/blog/sections";
 import type { BlogPostStatus } from "@/lib/blog/types";
@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminApi();
+  const auth = await requireAdminMutationApi(request);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {

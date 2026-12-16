@@ -8,7 +8,7 @@ const RENTING_OUT: StarterArticle = {
   category: "Rental & Society Compliance",
   publishedAt: "2026-03-12T09:00:00.000Z",
   featured: true,
-  coverImage: "/images/blog-rental-readiness.jpg",
+  coverImage: "/images/blog-rental-readiness.webp",
   coverAlt: "Flat keys and a handover folder on a wooden table in morning light",
   sections: [
     {
@@ -76,7 +76,7 @@ const MONSOON: StarterArticle = {
   category: "Monsoon & Structural Care",
   publishedAt: "2026-03-28T09:00:00.000Z",
   featured: true,
-  coverImage: "/images/joka-monsoon-balcony.jpg",
+  coverImage: "/images/joka-monsoon-balcony.webp",
   coverAlt: "Clean apartment balcony with floor tiles and a clear drain outlet",
   sections: [
     {
@@ -141,7 +141,7 @@ const DISTANT_OWNERS: StarterArticle = {
   category: "Vacant Home Care",
   publishedAt: "2026-04-04T09:00:00.000Z",
   featured: true,
-  coverImage: "/images/blog-remote-ownership.jpg",
+  coverImage: "/images/blog-remote-ownership.webp",
   coverAlt: "Document folder and a cup of tea on a table beside wide apartment windows",
   sections: [
     {
@@ -214,7 +214,7 @@ const SOCIETY_RULES: StarterArticle = {
   category: "Joka Community Guides",
   publishedAt: "2026-04-14T09:00:00.000Z",
   featured: false,
-  coverImage: "/images/blog-society-entry.jpg",
+  coverImage: "/images/blog-society-entry.webp",
   coverAlt: "Driveway and entrance pergola of a gated residential society",
   sections: [
     {

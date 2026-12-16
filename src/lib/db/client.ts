@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { applySchema } from "./schema";
 import { seedArticles } from "./seedArticles";
+import { seedRentalListings } from "./seedRentalListings";
 import { seedUsers } from "./seedUsers";
 
 export interface SqlStatement {
@@ -88,6 +89,7 @@ export function getDb(): SqliteDatabase {
   applySchema(db);
   seedArticles(db);
   seedUsers(db);
+  seedRentalListings(db);
 
   globalThis.__ibhanDb = db;
   return db;

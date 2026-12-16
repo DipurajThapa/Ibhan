@@ -200,7 +200,7 @@ h4,
 }
 
 .type-section {
-  font-size: clamp(1.875rem, 1.5rem + 1.5vw, 2.5rem);
+  font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.25rem);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.015em;

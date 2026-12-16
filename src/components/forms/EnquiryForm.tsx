@@ -1,5 +1,7 @@
 "use client";
 
+import { AppointmentScheduler } from "@/components/forms/AppointmentScheduler";
+import { readUtmAttribution, trackFunnelEvent } from "@/lib/analytics/trackEvent";
 import { postJson } from "@/lib/api/postJson";
 import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
 import {
@@ -7,8 +9,13 @@ import {
   type LeadCreateInput,
   type LeadWorkflowResult,
 } from "@/lib/crm/types";
+import {
+  clearSavedProfile,
+  loadSavedProfile,
+  saveCustomerProfile,
+} from "@/lib/forms/rememberProfile";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { focusOnMount } from "./focusOnMount";
 
 /** What the page already knows about the enquiry, sent along with the answers. */
@@ -50,8 +57,55 @@ export function EnquiryForm({
   const [submitting, setSubmitting] = useState(false);
   const [phoneError, setPhoneError] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<(LeadWorkflowResult & { name: string }) | null>(null);
+  const [sent, setSent] = useState<
+    (LeadWorkflowResult & {
+      name: string;
+      phone: string;
+      email: string;
+      locality: string;
+    }) | null
+  >(null);
   const [restarted, setRestarted] = useState(false);
+  const [locality, setLocality] = useState(initialLocality ?? "");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+  const [usedSavedProfile, setUsedSavedProfile] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const saved = loadSavedProfile();
+      if (!saved) return;
+      let filled = false;
+      if (saved.fullName) {
+        setFullName(saved.fullName);
+        filled = true;
+      }
+      if (saved.phone) {
+        setPhone(saved.phone);
+        filled = true;
+      }
+      if (saved.email) {
+        setEmail(saved.email);
+        filled = true;
+      }
+      if (
+        !initialLocality &&
+        saved.locality &&
+        (ENQUIRY_LOCALITIES as readonly string[]).includes(saved.locality)
+      ) {
+        setLocality(saved.locality);
+        filled = true;
+      }
+      if (filled) setUsedSavedProfile(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialLocality]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -75,6 +129,7 @@ export function EnquiryForm({
           ...details,
           ...chosen?.send,
           metadata: {
+            ...readUtmAttribution(),
             ...details.metadata,
             ...(choice && chosen && { [choice.name]: chosen.label }),
           },
@@ -88,7 +143,22 @@ export function EnquiryForm({
         },
         "We could not send your request. Please try again, or message us on WhatsApp."
       );
-      setSent({ ...result, name: answer("fullName") });
+      trackFunnelEvent("form_submit", id);
+      if (rememberMe) {
+        saveCustomerProfile({
+          fullName: answer("fullName"),
+          phone: answer("phone"),
+          email: answer("email"),
+          locality: answer("locality"),
+        });
+      }
+      setSent({
+        ...result,
+        name: answer("fullName"),
+        phone: answer("phone"),
+        email: answer("email"),
+        locality: answer("locality"),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "We could not send your request.");
     } finally {
@@ -115,6 +185,26 @@ export function EnquiryForm({
       <div className="hidden" aria-hidden="true">
         <input type="text" name="website" tabIndex={-1} autoComplete="off" />
       </div>
+
+      {usedSavedProfile && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#DDD9D0] bg-[#F5F3EE] px-3.5 py-2 text-xs text-[#5C635A]">
+          <span>We filled in your saved contact details from your last visit.</span>
+          <button
+            type="button"
+            onClick={() => {
+              clearSavedProfile();
+              setFullName("");
+              setPhone("");
+              setEmail("");
+              if (!initialLocality) setLocality("");
+              setUsedSavedProfile(false);
+            }}
+            className="font-semibold text-[#262924] underline"
+          >
+            Clear saved details
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         {choice && (
@@ -151,7 +241,8 @@ export function EnquiryForm({
             name="locality"
             required
             ref={restarted && !choice ? focusOnMount : undefined}
-            defaultValue={initialLocality ?? ""}
+            value={locality}
+            onChange={(e) => setLocality(e.target.value)}
             className="field"
           >
             <option value="" disabled>
@@ -174,6 +265,8 @@ export function EnquiryForm({
             required
             minLength={2}
             autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
             className="field"
           />
         </div>
@@ -189,7 +282,11 @@ export function EnquiryForm({
             required
             autoComplete="tel"
             placeholder="+91 98300 12345"
-            onChange={() => setPhoneError(false)}
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setPhoneError(false);
+            }}
             aria-invalid={phoneError}
             aria-describedby={phoneError ? `${id}-phone-error` : undefined}
             className="field"
@@ -211,6 +308,8 @@ export function EnquiryForm({
               name="email"
               type="email"
               autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="field"
             />
           </div>
@@ -232,15 +331,27 @@ export function EnquiryForm({
         )}
       </div>
 
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base text-[#1E211D]">
-        <input
-          type="checkbox"
-          name="whatsappConsent"
-          required={Boolean(requiredConsentLabel)}
-          className="h-5 w-5 shrink-0 accent-[#3D5266]"
-        />
-        <span>{requiredConsentLabel ?? "You can reply on WhatsApp"}</span>
-      </label>
+      <div className="space-y-1">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base text-[#1E211D]">
+          <input
+            type="checkbox"
+            name="whatsappConsent"
+            required={Boolean(requiredConsentLabel)}
+            className="h-5 w-5 shrink-0 accent-[#3D5266]"
+          />
+          <span>{requiredConsentLabel ?? "You can reply on WhatsApp"}</span>
+        </label>
+
+        <label className="flex min-h-[40px] cursor-pointer items-center gap-3 text-sm text-[#5C635A]">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            className="h-4 w-4 shrink-0 accent-[#3D5266]"
+          />
+          <span>Remember my details on this device so I do not have to retype them next time</span>
+        </label>
+      </div>
 
       {error && (
         <p
@@ -270,9 +381,16 @@ function EnquiryReceipt({
   onRestart,
 }: {
   id: string;
-  sent: LeadWorkflowResult & { name: string };
+  sent: LeadWorkflowResult & {
+    name: string;
+    phone: string;
+    email: string;
+    locality: string;
+  };
   onRestart: () => void;
 }) {
+  const [showBooking, setShowBooking] = useState(false);
+
   return (
     <div data-testid={`${id}-receipt`}>
       <CheckCircle2 className="h-7 w-7 text-[#2F6248]" aria-hidden="true" />
@@ -309,10 +427,38 @@ function EnquiryReceipt({
           <span>Continue on WhatsApp</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </a>
+        {!showBooking && (
+          <button
+            type="button"
+            onClick={() => setShowBooking(true)}
+            className="btn btn-brass"
+          >
+            Book a consultation slot
+          </button>
+        )}
         <button type="button" onClick={onRestart} className="btn btn-outline">
           Send another request
         </button>
       </div>
+
+      {showBooking && (
+        <div className="mt-6 rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE] p-5">
+          <p className="mb-3 text-sm font-semibold text-[#262924]">
+            Pick a convenient consultation slot (linked to {sent.referenceId})
+          </p>
+          <AppointmentScheduler
+            appointmentType="owner_consultation"
+            leadReferenceId={sent.referenceId}
+            defaultName={sent.name}
+            defaultPhone={sent.phone}
+            defaultEmail={sent.email}
+            defaultLocality={sent.locality}
+            sourcePage={`receipt:${id}`}
+            compact
+            submitLabel="Confirm consultation slot"
+          />
+        </div>
+      )}
     </div>
   );
 }

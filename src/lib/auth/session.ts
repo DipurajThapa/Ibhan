@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { getDb } from "@/lib/db/client";
+import { recordSecurityEvent } from "@/lib/security/auditLog";
+import { verifySameOrigin } from "@/lib/security/csrf";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -15,7 +17,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   phone: string;
-  role: "tenant" | "owner" | "admin";
+  role: "tenant" | "owner" | "agent" | "admin";
   propertyReference: string;
 }
 
@@ -65,12 +67,16 @@ export function createSession(userId: number): {
     now.getTime() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
   );
 
+  const nowIso = now.toISOString();
+  // Prune expired sessions so stale tokens never accumulate in SQLite.
+  db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(nowIso);
+
   db.prepare(
     `
     INSERT INTO sessions (id, user_id, expires_at, created_at)
     VALUES (?, ?, ?, ?)
   `
-  ).run(sessionId, userId, expires.toISOString(), now.toISOString());
+  ).run(sessionId, userId, expires.toISOString(), nowIso);
 
   return { sessionId, expiresAt: expires.toISOString() };
 }
@@ -165,6 +171,12 @@ export async function requireAdminApi(): Promise<
     };
   }
   if (user.role !== "admin") {
+    recordSecurityEvent({
+      eventType: "rbac_denied",
+      actor: user.email,
+      target: "admin_api",
+      details: `Role ${user.role} denied admin API access`,
+    });
     return {
       errorResponse: NextResponse.json(
         { error: "Staff administrator access required." },
@@ -173,6 +185,70 @@ export async function requireAdminApi(): Promise<
     };
   }
   return { user };
+}
+
+export async function requireAdminMutationApi(request: Request): Promise<
+  | { user: AuthUser; errorResponse?: never }
+  | { user?: never; errorResponse: NextResponse }
+> {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) {
+    recordSecurityEvent({
+      eventType: "csrf_blocked",
+      actor: "unknown",
+      target: new URL(request.url).pathname,
+      details: "Cross-origin admin mutation blocked",
+    });
+    return { errorResponse: csrfError };
+  }
+  return requireAdminApi();
+}
+
+export async function requireStaffApi(): Promise<
+  | { user: AuthUser; errorResponse?: never }
+  | { user?: never; errorResponse: NextResponse }
+> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Authentication required. Please sign in as Ibhan staff." },
+        { status: 401 }
+      ),
+    };
+  }
+  if (user.role !== "admin" && user.role !== "agent") {
+    recordSecurityEvent({
+      eventType: "rbac_denied",
+      actor: user.email,
+      target: "staff_api",
+      details: `Role ${user.role} denied staff API access`,
+    });
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Ibhan staff or administrator access required." },
+        { status: 403 }
+      ),
+    };
+  }
+  return { user };
+}
+
+export async function requireStaffMutationApi(request: Request): Promise<
+  | { user: AuthUser; errorResponse?: never }
+  | { user?: never; errorResponse: NextResponse }
+> {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) {
+    recordSecurityEvent({
+      eventType: "csrf_blocked",
+      actor: "unknown",
+      target: new URL(request.url).pathname,
+      details: "Cross-origin staff mutation blocked",
+    });
+    return { errorResponse: csrfError };
+  }
+  return requireStaffApi();
 }
 
 export function clearSessionCookie(

@@ -1,17 +1,24 @@
 import { blogRepository } from "@/lib/repositories/blogRepository";
+import { rentalListingsRepository } from "@/lib/repositories/rentalListingsRepository";
 import { NextResponse, type NextRequest } from "next/server";
 
-// The article page streams its shell with a 200 before it can look the article
-// up, so missing articles are caught here to give browsers and search engines a
-// real 404. The target path matches no route, which renders the site's 404 page.
-const MISSING_ARTICLE_PATH = "/article-not-found";
+// Dynamic PPR pages stream their shell with a 200 before they can look records up,
+// so missing or unpublished blog articles and rental listings are caught here to
+// give browsers and search engines a real 404.
+const MISSING_ROUTE_PATH = "/article-not-found";
 
 export function proxy(request: NextRequest) {
-  const rawSlug = request.nextUrl.pathname.split("/")[2] ?? "";
-  if (blogRepository.getPublishedPostBySlug(rawSlug)) {
+  const [, section, rawSlug = ""] = request.nextUrl.pathname.split("/");
+  if (section === "blog" && blogRepository.getPublishedPostBySlug(rawSlug)) {
     return NextResponse.next();
   }
-  return NextResponse.rewrite(new URL(MISSING_ARTICLE_PATH, request.url));
+  if (
+    section === "rentals" &&
+    rentalListingsRepository.getPublishedBySlug(rawSlug)
+  ) {
+    return NextResponse.next();
+  }
+  return NextResponse.rewrite(new URL(MISSING_ROUTE_PATH, request.url));
 }
 
-export const config = { matcher: "/blog/:slug" };
+export const config = { matcher: ["/blog/:slug", "/rentals/:slug"] };

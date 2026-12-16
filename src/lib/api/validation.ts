@@ -59,8 +59,55 @@ export function sanitizeFileName(name: string): string {
   return base.slice(0, 100) || "attachment";
 }
 
+/** Last 10 digits of a phone number for reliable duplicate contact matching. */
+export function phoneTail10(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+/** Verifies magic bytes of uploaded files so spoofed MIME types are rejected. */
+export function verifyFileSignature(bytes: Buffer, mimeType: string): boolean {
+  if (bytes.length < 4) return false;
+  switch (mimeType) {
+    case "image/jpeg":
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    case "image/png":
+      return (
+        bytes.length >= 8 &&
+        bytes[0] === 0x89 &&
+        bytes[1] === 0x50 &&
+        bytes[2] === 0x4e &&
+        bytes[3] === 0x47
+      );
+    case "image/webp":
+      return (
+        bytes.length >= 12 &&
+        bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+        bytes.subarray(8, 12).toString("ascii") === "WEBP"
+      );
+    case "application/pdf":
+      return bytes.subarray(0, 4).toString("ascii") === "%PDF";
+    case "image/heic":
+    case "image/heif":
+      return (
+        bytes.length >= 12 &&
+        bytes.subarray(4, 8).toString("ascii") === "ftyp"
+      );
+    default:
+      return false;
+  }
+}
+
 export function generateReferenceId(
-  prefix: "IBH-OWN" | "IBH-TNT" | "IBH-CBK" | "IBH-LD"
+  prefix:
+    | "IBH-OWN"
+    | "IBH-TNT"
+    | "IBH-CBK"
+    | "IBH-LD"
+    | "IBH-APT"
+    | "IBH-AGR"
+    | "IBH-PAY"
+    | "IBH-APP"
 ): string {
   const now = new Date();
   const yymmdd = [

@@ -5,7 +5,11 @@ import { fetchOrExplain } from "@/lib/api/postJson";
 import { NOT_ASKED } from "@/lib/api/validation";
 import { formatIndiaDate } from "@/lib/formatDate";
 import { LeadPipelineTab } from "@/components/admin/LeadPipelineTab";
+import { RentalsAndBookingsTab } from "@/components/admin/RentalsAndBookingsTab";
 import { ResidentAccountRow } from "@/components/admin/ResidentAccountRow";
+import type { FunnelAnalyticsSummary } from "@/lib/analytics/funnelAnalytics";
+import type { SecurityAuditEntry } from "@/lib/security/auditLog";
+import type { WebhookDeliveryRecord } from "@/lib/submissions/webhook";
 import { SUMMARY_MAX, SUMMARY_MIN, TITLE_MAX } from "@/lib/blog/publishRules";
 import { BLOG_COVER_LIBRARY } from "@/config/media";
 import type { AuthUser } from "@/lib/auth/session";
@@ -48,6 +52,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 type AdminTab =
   | "overview"
   | "pipeline"
+  | "operations"
   | "crm"
   | "repairs"
   | "subscribers"
@@ -85,6 +90,9 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
   const [error, setError] = useState<string | null>(null);
 
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
+  const [analytics, setAnalytics] = useState<FunnelAnalyticsSummary | null>(null);
+  const [securityEvents, setSecurityEvents] = useState<SecurityAuditEntry[]>([]);
+  const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDeliveryRecord[]>([]);
   const [leads, setLeads] = useState<CrmLeadDetail[]>([]);
   const [pipelineSummary, setPipelineSummary] =
     useState<CrmPipelineSummary | null>(null);
@@ -141,7 +149,12 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
   const applyLoadedPayload = useCallback(
     (payload: {
-      ov: { stats: AdminOverviewStats };
+      ov: {
+        stats: AdminOverviewStats;
+        analytics?: FunnelAnalyticsSummary;
+        securityEvents?: SecurityAuditEntry[];
+        webhookDeliveries?: WebhookDeliveryRecord[];
+      };
       ld: { leads: CrmLeadDetail[]; summary: CrmPipelineSummary };
       tk: { tasks: CrmFollowUpTask[] };
       enq: { enquiries: AdminOwnerEnquiry[] };
@@ -152,6 +165,9 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       ps: { posts: BlogPostDetail[] };
     }) => {
       setStats(payload.ov.stats);
+      setAnalytics(payload.ov.analytics ?? null);
+      setSecurityEvents(payload.ov.securityEvents ?? []);
+      setWebhookDeliveries(payload.ov.webhookDeliveries ?? []);
       setLeads(payload.ld.leads);
       setPipelineSummary(payload.ld.summary);
       setCrmTasks(payload.tk.tasks);
@@ -205,7 +221,12 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       resRes.json(),
       postRes.json(),
     ])) as [
-      { stats: AdminOverviewStats },
+      {
+        stats: AdminOverviewStats;
+        analytics?: FunnelAnalyticsSummary;
+        securityEvents?: SecurityAuditEntry[];
+        webhookDeliveries?: WebhookDeliveryRecord[];
+      },
       { leads: CrmLeadDetail[]; summary: CrmPipelineSummary },
       { tasks: CrmFollowUpTask[] },
       { enquiries: AdminOwnerEnquiry[] },
@@ -593,6 +614,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
           [
             { id: "overview", label: "Overview" },
             { id: "pipeline", label: `Lead Pipeline${count(leads)}` },
+            { id: "operations", label: "Rentals & Bookings" },
             { id: "crm", label: `Owner Forms${count(enquiries)}` },
             { id: "repairs", label: `Resident Repairs${count(tenantRequests)}` },
             { id: "subscribers", label: `Subscribers${count(subscribers)}` },
@@ -1607,6 +1629,13 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                 ))}
               </div>
             </div>
+          )}
+          {activeTab === "operations" && (
+            <RentalsAndBookingsTab
+              analytics={analytics}
+              securityEvents={securityEvents}
+              webhookDeliveries={webhookDeliveries}
+            />
           )}
         </>
       )}

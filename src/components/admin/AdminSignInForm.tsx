@@ -7,9 +7,26 @@ import { useState, type FormEvent } from "react";
 
 interface AdminSignInFormProps {
   currentUser: AuthUser | null;
+  allowedRoles?: Array<AuthUser["role"]>;
+  eyebrow?: string;
+  heading?: string;
+  emailLabel?: string;
 }
 
-export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
+const ROLE_DESTINATIONS: Record<AuthUser["role"], { label: string; href: string }> = {
+  admin: { label: "Staff Admin Console", href: "/admin" },
+  agent: { label: "Coordinator Workspace", href: "/agent" },
+  owner: { label: "Owner Portal", href: "/owner" },
+  tenant: { label: "Resident Portal", href: "/tenant-support" },
+};
+
+export function AdminSignInForm({
+  currentUser,
+  allowedRoles = ["admin"],
+  eyebrow = "Staff Operations",
+  heading = "Ibhan Blog CMS & CRM",
+  emailLabel = "Staff email",
+}: AdminSignInFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,9 +57,10 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
         setError(payload.error || "Unable to sign in.");
         return;
       }
-      if (payload.user && payload.user.role !== "admin") {
+      if (payload.user && !allowedRoles.includes(payload.user.role)) {
+        const dest = ROLE_DESTINATIONS[payload.user.role];
         setError(
-          "This account is registered for the Resident Portal. Please sign in with an Ibhan staff administrator account."
+          `This account belongs to the ${dest.label}. Please open ${dest.href} or sign in with an authorised account for ${heading}.`
         );
         return;
       }
@@ -61,19 +79,24 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
           <Lock className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="type-eyebrow text-[#5B7186]">Staff Operations</p>
-          <h1 className="text-2xl font-semibold text-[#262924]">
-            Ibhan Blog CMS &amp; CRM
-          </h1>
+          <p className="type-eyebrow text-[#5B7186]">{eyebrow}</p>
+          <h1 className="text-2xl font-semibold text-[#262924]">{heading}</h1>
         </div>
       </div>
 
-      {currentUser && currentUser.role !== "admin" && (
+      {currentUser && !allowedRoles.includes(currentUser.role) && (
         <div className="mt-5 rounded-[8px] border border-[#D8D3C7] bg-[#F5F3EE] p-4 text-sm text-[#1E211D]">
           <p>
-            You are currently signed in as resident{" "}
-            <span className="font-semibold">{currentUser.email}</span>. Sign out
-            below to switch to a staff administrator account.
+            You are currently signed in as {currentUser.role}{" "}
+            <span className="font-semibold">{currentUser.email}</span>. You can
+            open the{" "}
+            <a
+              href={ROLE_DESTINATIONS[currentUser.role].href}
+              className="font-semibold text-[#3D5266] underline"
+            >
+              {ROLE_DESTINATIONS[currentUser.role].label}
+            </a>{" "}
+            or sign out below to switch accounts.
           </p>
           <button
             type="button"
@@ -81,7 +104,7 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
             className="mt-3 inline-flex min-h-[38px] items-center gap-2 rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#262924] hover:bg-[#EAE6DD]"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sign out resident session</span>
+            <span>Sign out current session</span>
           </button>
         </div>
       )}
@@ -92,7 +115,7 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
             htmlFor="admin-email"
             className="block text-sm font-semibold text-[#262924]"
           >
-            Staff email
+            {emailLabel}
           </label>
           <input
             id="admin-email"

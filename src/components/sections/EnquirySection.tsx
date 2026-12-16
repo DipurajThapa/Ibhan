@@ -9,12 +9,12 @@ export function EnquirySection({
   ...form
 }: { title: string; text: string } & EnquiryFormProps) {
   return (
-    <section id="enquire" className="bg-[#3D5266] py-14 text-[#F5F3EE] sm:py-20">
+    <section id="enquire" className="bg-[#3D5266] py-12 text-[#F5F3EE] sm:py-16">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <h2 className="type-section text-[#F5F3EE]">{title}</h2>
-        <p className="measure-prose mt-3 text-base leading-[1.65] text-[#F5F3EE]/90">{text}</p>
+        <p className="mt-2.5 max-w-4xl text-base leading-[1.65] text-[#F5F3EE]/90">{text}</p>
 
-        <div className="mt-8 grid gap-8 sm:mt-10 lg:grid-cols-12 lg:gap-12">
+        <div className="mt-7 grid gap-8 sm:mt-8 lg:grid-cols-12 lg:gap-12">
           <div className="rounded-[12px] bg-[#FFFFFF] p-6 text-[#1E211D] sm:p-8 lg:col-span-8">
             <EnquiryForm {...form} />
           </div>

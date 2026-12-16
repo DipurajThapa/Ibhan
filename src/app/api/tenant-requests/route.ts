@@ -5,8 +5,11 @@ import {
   isValidPhone,
   normalizePhone,
   PHONE_ERROR,
+  verifyFileSignature,
 } from "@/lib/api/validation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { recordSecurityEvent } from "@/lib/security/auditLog";
+import { verifySameOrigin } from "@/lib/security/csrf";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
 import type {
   IssueCategory,
@@ -46,6 +49,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json(
@@ -126,6 +132,19 @@ export async function POST(request: Request) {
       }
 
       if (base64Content && body.attachment.fileName) {
+        const rawBytes = Buffer.from(base64Content, "base64");
+        if (!verifyFileSignature(rawBytes, mimeType)) {
+          recordSecurityEvent({
+            eventType: "upload_rejected",
+            actor: user.email,
+            target: "/api/tenant-requests",
+            details: `File signature did not match declared MIME type ${mimeType}`,
+          });
+          return NextResponse.json(
+            { ok: false, error: "File contents did not match the declared photo or PDF format." },
+            { status: 400 }
+          );
+        }
         attachment = {
           fileName: String(body.attachment.fileName).slice(0, 140),
           mimeType,

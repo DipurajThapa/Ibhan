@@ -1,3 +1,4 @@
+import { AttributionTracker } from "@/components/analytics/AttributionTracker";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -29,6 +30,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to main content
         </a>
+        <Suspense fallback={null}>
+          <AttributionTracker />
+        </Suspense>
         <Suspense fallback={<div className="h-[88px] border-b border-[#DDD9D0]/45 bg-[#F5F3EE]" />}>
           <SiteHeader />
         </Suspense>

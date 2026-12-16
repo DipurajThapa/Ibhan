@@ -13,7 +13,7 @@ export function OwnerGuidesFallback() {
     <section
       id="owner-guides"
       aria-busy="true"
-      className="min-h-[1100px] border-t border-[#DDD9D0] bg-[#F5F3EE] lg:min-h-[900px]"
+      className="min-h-[680px] border-t border-[#DDD9D0] bg-[#F5F3EE] lg:min-h-[640px]"
     />
   );
 }
@@ -27,7 +27,7 @@ export async function OwnerGuidesPreview() {
   return (
     <section
       id="owner-guides"
-      className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-14 sm:py-20"
+      className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-12 sm:py-16"
     >
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div className="reveal">

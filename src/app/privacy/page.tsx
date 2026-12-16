@@ -30,15 +30,19 @@ export default function PrivacyPage() {
                 1. What we collect and why
               </h2>
               <p>
-                When you send an owner enquiry, callback request, or resident
-                repair request, we record your name, phone number, email address
-                if you give one, locality or flat reference, and request notes
-                solely to coordinate the next
-                step and assign a local coordinator.
+                When you send an owner enquiry, callback request, property visit
+                booking, rental application, or resident repair request, we
+                record your name, phone number, email address if you give one,
+                locality or flat reference, and request notes to coordinate your
+                service and assign a local coordinator.
               </p>
               <p>
-                Resident repair photos uploaded in the Resident Portal are stored
-                only to diagnose the repair and verify completion with the owner.
+                During tenancy onboarding and ongoing care, we also store rental
+                application details, digital agreement acceptance timestamps,
+                UPI payment verification references, monthly owner statements,
+                and resident repair photographs. These records are accessible
+                only to authorised Ibhan staff and the relevant property owner
+                or tenant.
               </p>
             </section>
 
@@ -48,8 +52,9 @@ export default function PrivacyPage() {
               </h2>
               <p>
                 Monthly Owner Notes are sent only when you actively tick the
-                consent box. You can stop emails immediately using the link in
-                every note or on the{" "}
+                consent box. Service and booking updates remain separate from
+                marketing notes. You can stop newsletter emails immediately
+                using the link in every note or on the{" "}
                 <Link
                   href="/newsletter/unsubscribe"
                   className="font-medium text-[#3D5266] underline decoration-[#3D5266]/60 underline-offset-4 hover:decoration-[#3D5266]"
@@ -62,10 +67,27 @@ export default function PrivacyPage() {
 
             <section className="space-y-3">
               <h2 className="text-2xl font-semibold text-[#262924]">
-                3. Cookies and choices
+                3. Cookies, browser storage, and first-party measurement
               </h2>
               <p>
-                We use one essential cookie, which keeps residents and staff signed in. We do not use analytics or advertising cookies.
+                We use one essential session cookie to keep signed-in owners,
+                residents, coordinators, and administrators logged in. We do not
+                use third-party advertising cookies.
+              </p>
+              <p>
+                To understand which pages and listings lead to enquiries, we
+                record lightweight first-party events (such as listing views,
+                form submissions, and booking completions) along with campaign
+                tags in session storage. We never place your name, phone number,
+                email, or payment references into analytics records.
+              </p>
+              <p>
+                Forms offer an optional, unchecked-by-default box to remember
+                your name, phone, email, and locality in your browser so you do
+                not have to retype them on repeat visits. If you tick that box,
+                the details stay only on your device for up to 30 days and can
+                be removed at any time using the &ldquo;Clear saved details&rdquo;
+                button shown on any form.
               </p>
             </section>
 

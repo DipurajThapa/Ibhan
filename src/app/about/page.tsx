@@ -2,8 +2,15 @@ import { EnquirySection } from "@/components/sections/EnquirySection";
 import { PageHero } from "@/components/sections/PageHero";
 import { Section } from "@/components/sections/Section";
 import { MEDIA_ASSETS } from "@/config/media";
-import { RESPONSIBILITIES_COMPARISON } from "@/data/services";
+import { COVERAGE_ZONES, RESPONSIBILITIES_COMPARISON } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
+import { MapPin } from "lucide-react";
+
+const LOCAL_FACTS = [
+  { label: "Coverage", value: "Joka & Diamond Park" },
+  { label: "Proof", value: "Dated photos every visit" },
+  { label: "Approvals", value: "Written quotes first" },
+] as const;
 
 export const metadata = pageMetadata({
   title: "About Ibhan | Property Managers in Joka, Kolkata",
@@ -24,17 +31,50 @@ export default function AboutPage() {
       />
 
       <Section tone="white" title="A small area, so we can get there">
-        <div className="measure-prose space-y-4 text-base leading-[1.65] text-[#1E211D]">
-          <p>
-            Many people who own homes in Joka live in another city or abroad.
-            Leaving a key with a neighbour works until a pipe leaks, a tenant
-            moves out or the society sends a notice.
-          </p>
-          <p>
-            We keep to Godrej Se7en, DTC Southern Heights, PS The 102, Diamond
-            Park and nearby homes. That keeps travel short, so we can visit on
-            the agreed day and stay while a repair is done.
-          </p>
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="space-y-4 text-base leading-[1.65] text-[#1E211D] lg:col-span-7">
+            <p>
+              Many people who own homes in Joka live in another city or abroad.
+              Leaving a key with a neighbour works until a pipe leaks, a tenant
+              moves out or the society sends a notice.
+            </p>
+            <p>
+              We keep to Godrej Se7en, DTC Southern Heights, PS The 102, Diamond
+              Park and nearby homes. That keeps travel short, so we can visit on
+              the agreed day and stay while a repair is done.
+            </p>
+            <dl className="grid gap-4 border-t border-[#DDD9D0] pt-5 sm:grid-cols-3">
+              {LOCAL_FACTS.map((fact) => (
+                <div key={fact.label}>
+                  <dt className="type-eyebrow text-[#3D5266]">{fact.label}</dt>
+                  <dd className="mt-1 text-base font-semibold text-[#262924]">
+                    {fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <aside className="rounded-[12px] border border-[#DDD9D0] bg-[#F5F3EE] p-6 lg:col-span-5">
+            <p className="type-eyebrow text-[#3D5266]">Where we work</p>
+            <h3 className="mt-1.5 text-lg font-semibold text-[#262924]">
+              Societies and neighbourhoods in Joka
+            </h3>
+            <ul className="mt-4 divide-y divide-[#DDD9D0] border-t border-[#DDD9D0]">
+              {COVERAGE_ZONES.map((zone) => (
+                <li key={zone.name} className="flex items-start gap-3 py-3 last:pb-0">
+                  <MapPin
+                    className="mt-1 h-4 w-4 shrink-0 text-[#3D5266]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-[#262924]">{zone.name}</p>
+                    <p className="text-sm text-[#5C635A]">{zone.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </aside>
         </div>
       </Section>
 
