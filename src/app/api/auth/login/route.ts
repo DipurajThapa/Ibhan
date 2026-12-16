@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 
 const MAX_ATTEMPTS_PER_VISITOR = 10;
 const MAX_ATTEMPTS_PER_ACCOUNT = 50;
+const MAX_EXTRA_FIRST_TRIES_PER_ACCOUNT = 200;
 
 function tooManyAttempts(retryAfterSeconds: number) {
   return NextResponse.json(
@@ -49,8 +50,10 @@ export async function POST(request: Request) {
     }
 
     // A stranger's wrong guesses must not lock the owner out, so the strict limit
-    // is per visitor. The looser one slows guessing spread over many addresses, but
-    // never refuses a visitor's first try, so it cannot be used to block the owner.
+    // is per visitor. The looser one slows guessing spread over many addresses.
+    // Past it, a visitor's first try still counts, up to a ceiling.
+    // ponytail: an attacker with 250+ addresses can still block an account for five
+    // minutes. Recognise devices that signed in before if that ever happens.
     const accountKey = `auth-account:${email.toLowerCase().slice(0, 254)}`;
     const visitorKey = `${accountKey}:${clientAddress(request)}`;
     const firstTry = !hasRecentAttempts(visitorKey);
@@ -59,7 +62,16 @@ export async function POST(request: Request) {
       return tooManyAttempts(visitorRate.retryAfterSeconds);
     }
     const accountRate = consumeRateLimit(accountKey, MAX_ATTEMPTS_PER_ACCOUNT);
-    if (!accountRate.allowed && !firstTry) {
+    if (
+      !accountRate.allowed &&
+      !(
+        firstTry &&
+        consumeRateLimit(
+          `${accountKey}:first-tries`,
+          MAX_EXTRA_FIRST_TRIES_PER_ACCOUNT
+        ).allowed
+      )
+    ) {
       return tooManyAttempts(accountRate.retryAfterSeconds);
     }
 
