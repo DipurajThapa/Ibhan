@@ -8,7 +8,7 @@ export const SITE_CONFIG = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://ibhan.in",
   whatsappNumber: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "919611987667").replace(/\D/g, ""),
   contactPhone: process.env.NEXT_PUBLIC_CONTACT_PHONE || "+91 96119 87667",
-  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "dipuraj.thapa@gmail.com",
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "ibhanproperty@gmail.com",
   officeAddress:
     process.env.NEXT_PUBLIC_OFFICE_ADDRESS ||
     "Godrej Se7en, Joka, Kolkata, West Bengal, India - 700104",
