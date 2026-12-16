@@ -1,4 +1,3 @@
-import { CookieConsentBanner } from "@/components/layout/CookieConsentBanner";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -37,7 +36,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <SiteFooter />
-        {SITE_CONFIG.analyticsEnabled && <CookieConsentBanner />}
         <JsonLd data={businessSchema()} />
       </body>
     </html>

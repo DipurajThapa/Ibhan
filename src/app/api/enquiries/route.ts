@@ -1,35 +1,21 @@
 import { checkRateLimit } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
-import { isValidEmail, isValidPhone, PHONE_ERROR, normalizePhone } from "@/lib/api/validation";
-import { submissionRepository } from "@/lib/submissions";
-import type {
-  OwnerEnquiryPayload,
-  OwnerLocation,
-  PropertyStatus,
-  PropertyType,
-  ServiceScope,
-} from "@/lib/submissions/types";
+import {
+  isValidEmail,
+  isValidPhone,
+  locationFromPhone,
+  normalizePhone,
+  NOT_ASKED,
+  PHONE_ERROR,
+} from "@/lib/api/validation";
+import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
+import type { OwnerEnquiryPayload, ServiceScope } from "@/lib/submissions/types";
 import { NextResponse } from "next/server";
 
-const ALLOWED_STATUS = new Set<PropertyStatus>([
-  "vacant",
-  "occupied",
-  "needs-tenant",
-]);
-const ALLOWED_TYPES = new Set<PropertyType>([
-  "apartment",
-  "independent-house",
-  "gated-villa",
-]);
 const ALLOWED_SERVICES = new Set<ServiceScope>([
   "property-management",
   "rental-management",
   "maintenance",
-]);
-const ALLOWED_LOCATIONS = new Set<OwnerLocation>([
-  "kolkata",
-  "other-india",
-  "nri",
 ]);
 
 export async function POST(request: Request) {
@@ -53,7 +39,6 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         referenceId: "IBH-OWN-FILTERED",
-        mode: "sqlite",
         receivedAt: new Date().toISOString(),
       });
     }
@@ -63,9 +48,9 @@ export async function POST(request: Request) {
     const email = String(body.email || "").trim();
     const locality = String(body.locality || "").trim();
 
-    if (!fullName || !phone || !email || !locality) {
+    if (!fullName || !phone || !locality) {
       return NextResponse.json(
-        { ok: false, error: "Name, mobile number, email, and locality are required." },
+        { ok: false, error: "Name, mobile number and locality are required." },
         { status: 400 }
       );
     }
@@ -77,7 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!isValidEmail(email)) {
+    if (email && !isValidEmail(email)) {
       return NextResponse.json(
         { ok: false, error: "Please enter a valid email address." },
         { status: 400 }
@@ -85,34 +70,25 @@ export async function POST(request: Request) {
     }
 
     const payload: OwnerEnquiryPayload = {
-      propertyStatus: ALLOWED_STATUS.has(body.propertyStatus as PropertyStatus)
-        ? (body.propertyStatus as PropertyStatus)
-        : "vacant",
-      propertyType: ALLOWED_TYPES.has(body.propertyType as PropertyType)
-        ? (body.propertyType as PropertyType)
-        : "apartment",
+      // The form stays short; staff ask the rest on the first call.
+      propertyStatus: NOT_ASKED,
+      propertyType: NOT_ASKED,
       serviceScope: ALLOWED_SERVICES.has(body.serviceScope as ServiceScope)
         ? (body.serviceScope as ServiceScope)
         : "property-management",
       locality: locality.slice(0, 160),
-      configuration: String(body.configuration || "Unspecified").trim().slice(0, 120),
-      ownerLocation: ALLOWED_LOCATIONS.has(body.ownerLocation as OwnerLocation)
-        ? (body.ownerLocation as OwnerLocation)
-        : "kolkata",
+      configuration: NOT_ASKED,
+      ownerLocation: locationFromPhone(phone),
       notes: String(body.notes || "").trim().slice(0, 2000),
       fullName: fullName.slice(0, 120),
       phone,
       email: email.toLowerCase(),
-      preferredContactTime: String(
-        body.preferredContactTime || "Weekday daytime"
-      )
-        .trim()
-        .slice(0, 140),
+      preferredContactTime: NOT_ASKED,
       whatsappConsent: Boolean(body.whatsappConsent),
       sourcePage: String(body.sourcePage || "contact").trim().slice(0, 80),
     };
 
-    const result = await submissionRepository.saveOwnerEnquiry(payload);
+    const result = sqliteSubmissionRepo.saveOwnerEnquiry(payload);
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     console.error("Failed to save owner enquiry:", error);

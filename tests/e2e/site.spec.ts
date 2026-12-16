@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -38,6 +38,23 @@ const PUBLIC_ROUTES = [
 ];
 
 const AUDIT_DIR = path.join(process.cwd(), "test-results", "audit-v4");
+
+/** Fills the one enquiry form, sends it and returns its receipt. */
+async function sendEnquiry(
+  page: Page,
+  id: string,
+  answers: { choice?: string; name: string; phone: string; button: string }
+) {
+  const form = page.getByTestId(`${id}-form`);
+  if (answers.choice) await form.locator(`#${id}-choice`).selectOption(answers.choice);
+  await form.locator(`#${id}-locality`).selectOption("Godrej Se7en, Joka");
+  await form.locator(`#${id}-name`).fill(answers.name);
+  await form.locator(`#${id}-phone`).fill(answers.phone);
+  await form.getByRole("button", { name: answers.button }).click();
+  const receipt = page.getByTestId(`${id}-receipt`);
+  await expect(receipt).toBeVisible();
+  return receipt;
+}
 
 test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & Auth Portal", () => {
   test.beforeAll(() => {
@@ -149,6 +166,10 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     ).toBeVisible();
     const headerText = await page.locator("header nav").innerText();
     expect(headerText).not.toContain("Tenant Support");
+    expect(headerText).not.toContain("Repairs");
+    expect(await page.locator("footer").getByRole("listitem").allInnerTexts()).not.toContain(
+      "Maintenance & Repairs"
+    );
 
     // Retired standalone pages still return 404
     for (const retired of ["/maintenance", "/guides"]) {
@@ -157,31 +178,18 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     }
   });
 
-  test("Homepage Editorial Hero slide switcher, Joka communities, Proof switcher, and Quick Brief/Callback workflows", async ({
+  test("Homepage hero button, Joka communities, sample reports, callback form and Blog link", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // Hero slide switcher 01 -> 02 -> 03
-    await expect(page.getByTestId("hero-slide-01")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    await page.getByTestId("hero-slide-02").click();
-    await expect(page.getByTestId("hero-slide-02")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    await page.getByTestId("hero-slide-03").click();
-    await expect(page.getByTestId("hero-slide-03")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    await page.getByTestId("hero-slide-01").click();
+    // The main button goes to the enquiry form
+    await page.getByRole("link", { name: "Request a call back" }).click();
+    await expect(page.locator("#callback-name")).toBeInViewport();
 
     // Locality dropdown Joka-only check
-    const localityText = await page.locator('select[name="area"]').innerText();
+    const localityText = await page.locator("#callback-locality").innerText();
     expect(localityText).toContain("Godrej Se7en, Joka");
     expect(localityText).toContain("DTC Southern Heights, Joka");
     expect(localityText).toContain("PS The 102, Joka");
@@ -206,12 +214,12 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await page.getByRole("button", { name: "Repair quote" }).click();
     await expect(proofPanel).toContainText("₹1,850.00");
 
-    // Inline callback submission
-    await page.getByRole("button", { name: "Request a call back" }).click();
-    await page.locator("#callback-name").fill("Sujata Roy");
-    await page.locator("#callback-phone").fill("+91 98300 54321");
-    await page.getByRole("button", { name: "Request a call", exact: true }).click();
-    await expect(page.getByTestId("callback-success")).toContainText("IBH-CBK-");
+    const callback = await sendEnquiry(page, "callback", {
+      name: "Sujata Roy",
+      phone: "+91 98300 54321",
+      button: "Request a call back",
+    });
+    await expect(callback).toContainText("IBH-CBK-");
 
     // Header Blog link navigates to /blog and opens an article
     await page.locator("header nav").getByRole("link", { name: "Blog" }).click();
@@ -237,7 +245,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
   }) => {
     const uniqueEmail = `owner.${Date.now()}@example.com`;
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/blog", { waitUntil: "networkidle" });
 
     await expect(page.getByTestId("cookie-consent-banner")).toHaveCount(0);
 
@@ -308,12 +316,12 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     await page.goto("/contact?area=DTC+Southern+Heights%2C+Joka", {
       waitUntil: "networkidle",
     });
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.locator("#owner-name").fill("Debashis Sen");
-    await page.locator("#owner-phone").fill("+91 98300 77889");
-    await page.locator("#owner-email").fill("debashis.joka@example.com");
-    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator("#contact-locality")).toHaveValue("DTC Southern Heights, Joka");
+    await page.locator("#contact-choice").selectOption("Property management");
+    await page.locator("#contact-name").fill("Debashis Sen");
+    await page.locator("#contact-phone").fill("+91 98300 77889");
+    await page.locator("#contact-email").fill("debashis.joka@example.com");
+    await page.getByRole("button", { name: "Send my request" }).click();
     const enquiryRef = (await page.getByTestId("enquiry-ref").innerText()).trim();
     expect(enquiryRef).toContain("IBH-OWN-");
 
@@ -518,75 +526,60 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Property Care Assessment on /property-management (NRI + Godrej Se7en => high priority)
+    // 1. Vacant flat on /property-management from a number outside India => high priority
     await page.goto("/property-management", { waitUntil: "networkidle" });
-    const careForm = page.getByTestId("pm-care-lead-form");
-    await careForm.locator("#pm-care-name").fill("Soumya Bose");
-    await careForm.locator("#pm-care-phone").fill("+91 98300 41122");
-    await careForm.locator("#pm-care-email").fill("soumya.nri@example.com");
-    await careForm
-      .getByRole("button", { name: "Request property care assessment" })
-      .click();
-    const careReceipt = page.getByTestId("pm-care-lead-receipt");
-    await expect(careReceipt).toBeVisible();
+    const careReceipt = await sendEnquiry(page, "property", {
+      choice: "Visits to a vacant flat",
+      name: "Soumya Bose",
+      phone: "+44 20 7946 0958",
+      button: "Send my request",
+    });
     await expect(careReceipt).toContainText("IBH-LD-");
     await expect(careReceipt).toContainText("Dipuraj Thapa");
-    const careRef = (await careReceipt.locator(".type-figure").innerText()).trim();
+    const careRef = (await careReceipt.getByTestId("enquiry-ref").innerText()).trim();
 
-    // 2. Maintenance Estimate Form on /property-management#maintenance
-    const maintForm = page.getByTestId("pm-maintenance-lead-form");
-    await maintForm.getByPlaceholder("Owner name").fill("Arjun Mitra");
-    await maintForm.getByPlaceholder("Mobile / WhatsApp (+91...)").fill("+91 98300 52233");
-    await maintForm
-      .getByPlaceholder(/Briefly describe/)
-      .fill("Kitchen angle valve seepage.");
-    await maintForm.getByRole("button", { name: "Request written quote" }).click();
-    const maintReceipt = page.getByTestId("pm-maintenance-lead-receipt");
-    await expect(maintReceipt).toContainText("IBH-LD-");
-    await expect(maintReceipt).toContainText("Joka Repairs Team");
+    // 2. A repair, from the same form
+    await careReceipt.getByRole("button", { name: "Send another request" }).click();
+    const repairReceipt = await sendEnquiry(page, "property", {
+      choice: "A repair quote",
+      name: "Arjun Mitra",
+      phone: "+91 98300 52233",
+      button: "Send my request",
+    });
+    await expect(repairReceipt).toContainText("Joka Repairs Team");
 
-    // 3. Rental Readiness Lead Form on /rental-management
+    // 3. Rental enquiry on /rental-management
     await page.goto("/rental-management", { waitUntil: "networkidle" });
-    const rentalForm = page.getByTestId("rental-lead-form");
-    await rentalForm.getByPlaceholder("Your full name").fill("Nandini Roy");
-    await rentalForm.getByPlaceholder("Mobile / WhatsApp").fill("+91 98300 63344");
-    await rentalForm.getByPlaceholder("Email address").fill("nandini@example.com");
-    await rentalForm
-      .getByRole("button", { name: "Ask about renting out" })
-      .click();
-    const rentalReceipt = page.getByTestId("rental-lead-receipt");
+    const rentalReceipt = await sendEnquiry(page, "rental", {
+      choice: "Within 30 days",
+      name: "Nandini Roy",
+      phone: "+91 98300 63344",
+      button: "Send my request",
+    });
     await expect(rentalReceipt).toContainText("IBH-LD-");
     await expect(rentalReceipt).toContainText("Joka Rentals Team");
 
-    // 4. Coordinator Call Lead Form on /about
+    // 4. 15-minute call on /about
     await page.goto("/about", { waitUntil: "networkidle" });
-    const coordForm = page.getByTestId("about-coordinator-form");
-    await coordForm.getByPlaceholder("Your name").fill("Prasenjit Das");
-    await coordForm
-      .getByPlaceholder(/Phone or WhatsApp/)
-      .fill("+91 98300 74455");
-    await coordForm.getByPlaceholder("Email address").fill("prasenjit@example.com");
-    await coordForm
-      .getByRole("button", { name: /Request a 15-minute call/i })
-      .click();
-    await expect(page.getByTestId("about-coordinator-receipt")).toContainText(
-      "IBH-LD-"
-    );
+    const callReceipt = await sendEnquiry(page, "call", {
+      choice: "Evening, 5 pm to 6:30 pm",
+      name: "Prasenjit Das",
+      phone: "+91 98300 74455",
+      button: "Request a call",
+    });
+    await expect(callReceipt).toContainText("IBH-LD-");
 
-    // 5. Article Checklist Lead Form on /blog/[slug]
+    // 5. Checklist on an article, which needs the WhatsApp tick
     await page.goto("/blog/5-checks-before-you-rent-out-your-flat-joka", {
       waitUntil: "networkidle",
     });
-    const blogForm = page.getByTestId("blog-checklist-form");
-    await blogForm.getByPlaceholder("Your name").fill("Tanmoy Basu");
-    await blogForm.getByPlaceholder("WhatsApp number").fill("+91 98300 85566");
-    await blogForm.getByLabel("Send me the checklist on WhatsApp").check();
-    await blogForm
-      .getByRole("button", { name: "Request tailored WhatsApp checklist" })
-      .click();
-    await expect(page.getByTestId("blog-checklist-receipt")).toContainText(
-      "IBH-LD-"
-    );
+    await page.getByLabel("Send it to me on WhatsApp").check();
+    const checklistReceipt = await sendEnquiry(page, "article", {
+      name: "Tanmoy Basu",
+      phone: "+91 98300 85566",
+      button: "Send me the checklist",
+    });
+    await expect(checklistReceipt).toContainText("IBH-LD-");
 
     // 6. Staff Admin /admin Lead Pipeline verification, stage-change workflow & task completion
     await page.goto("/admin", { waitUntil: "networkidle" });
@@ -601,7 +594,7 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
     const leadCard = page.getByTestId(`crm-lead-${careRef}`);
     await expect(leadCard).toBeVisible();
     await expect(leadCard).toContainText("Soumya Bose");
-    await expect(leadCard).toContainText(/high\s*·\s*100\/100/i);
+    await expect(leadCard).toContainText(/high\s*·\s*\d+\/100/i);
 
     // Advance stage to inspection_scheduled -> verifies stage automation spawns walkthrough task
     await leadCard

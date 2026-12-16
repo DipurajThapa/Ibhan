@@ -1,23 +1,25 @@
-import { RentalReadinessLeadForm } from "@/components/forms/leads/RentalReadinessLeadForm";
-import { ConsultationBand } from "@/components/sections/ConsultationBand";
+import { EnquirySection } from "@/components/sections/EnquirySection";
 import { FaqAccordion } from "@/components/sections/FaqAccordion";
 import { PageHero } from "@/components/sections/PageHero";
-import { RelatedServices } from "@/components/sections/RelatedServices";
+import { Section } from "@/components/sections/Section";
 import { ServiceTransparencyMatrix } from "@/components/sections/ServiceTransparencyMatrix";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { MEDIA_ASSETS } from "@/config/media";
 import { SERVICES_DATA } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { serviceSchema } from "@/lib/seo/structuredData";
-import Image from "next/image";
 import Link from "next/link";
 
 const service = SERVICES_DATA["rental-management"];
+const PATH = "/rental-management";
+const DESCRIPTION =
+  "Rent out your Joka flat without being there. We arrange viewings, tenant papers, handover photos and rent follow-up. You choose the tenant.";
+const LINK = "font-medium text-[#3D5266] underline underline-offset-4";
 
 export const metadata = pageMetadata({
-  title: service.seoTitle,
-  description: service.seoDescription,
-  path: service.href,
+  title: "Rental Management in Joka, Kolkata | Ibhan",
+  description: DESCRIPTION,
+  path: PATH,
 });
 
 const OWNER_DECISIONS = [
@@ -44,131 +46,77 @@ export default function RentalManagementPage() {
       <JsonLd
         data={serviceSchema({
           name: "Rental and tenant management",
-          description: service.seoDescription,
-          path: service.href,
+          description: DESCRIPTION,
+          path: PATH,
         })}
       />
       <PageHero
-        breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Rental Management" },
-        ]}
-        eyebrow={service.eyebrow}
-        titlePlain={service.titlePlain}
-        titleItalic={service.titleItalic}
-        intro={service.intro}
-        ctaLabel="Ask about renting out"
-        ctaHref="/contact?service=rental-management&status=needs-tenant"
-        secondaryLabel="Check your flat"
-        secondaryHref="#rental-assessment"
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Rental Management" }]}
+        title="Rental management for flats in Joka"
+        intro="We show the flat, collect tenant papers, record the handover and deal with day-to-day questions until the agreement ends. You pick the tenant and set the terms."
+        photo={MEDIA_ASSETS.rentalManagement}
+        cta={{ label: "Ask about renting out", href: "#enquire" }}
+        secondary={{ label: "See what is included", href: "#scope" }}
       />
 
-      <section className="border-b border-[#DDD9D0] bg-[#FFFFFF] py-16 sm:py-24">
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-          <div className="reveal mb-10">
-            <p className="type-eyebrow text-[#3D5266]">
-              You stay in charge
-            </p>
-            <h2 className="type-section mt-3 text-[#262924]">
-              We do the work, you make the decisions
-            </h2>
-          </div>
-          <div className="grid items-center gap-10 lg:grid-cols-12">
-            <div className="reveal lg:col-span-6">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD]">
-                <Image
-                  src={MEDIA_ASSETS.rentalManagement.src}
-                  alt={MEDIA_ASSETS.rentalManagement.alt}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                />
-              </div>
-            </div>
+      <Section tone="white" title="We do the work, you make the decisions">
+        <ol className="grid gap-8 lg:grid-cols-3">
+          {OWNER_DECISIONS.map((item) => (
+            <li key={item.title} className="border-t-2 border-[#3D5266] pt-5">
+              <h3 className="text-xl font-semibold text-[#262924]">{item.title}</h3>
+              <p className="mt-2 text-base leading-[1.65] text-[#5C635A]">{item.detail}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
 
-            <div className="reveal lg:col-span-6">
-              <ol className="divide-y divide-[#DDD9D0] border-y border-[#DDD9D0]">
-                {OWNER_DECISIONS.map((item, index) => (
-                  <li key={item.title} className="flex gap-4 py-5">
-                    <span className="type-figure text-sm font-semibold leading-7 text-[#3D5266]">
-                      0{index + 1}
-                    </span>
-                    <div>
-                      <h3 className="text-lg font-semibold text-[#262924]">{item.title}</h3>
-                      <p className="mt-1 text-base leading-[1.65] text-[#5C635A]">
-                        {item.detail}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-6 text-base leading-[1.65] text-[#5C635A]">
-                Getting ready on your own? Read our{" "}
-                <Link
-                  href="/blog/5-checks-before-you-rent-out-your-flat-joka"
-                  className="font-medium text-[#3D5266] underline decoration-[#3D5266]/60 underline-offset-4 hover:decoration-[#3D5266]"
-                >
-                  five checks before you rent out a flat
-                </Link>{" "}
-                and{" "}
-                <Link
-                  href="/blog/what-joka-housing-societies-ask-before-tenant-move-in"
-                  className="font-medium text-[#3D5266] underline decoration-[#3D5266]/60 underline-offset-4 hover:decoration-[#3D5266]"
-                >
-                  what Joka societies ask for
-                </Link>
-                .
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="rental-assessment"
-        className="border-b border-[#DDD9D0] bg-[#EAE6DD] py-16 sm:py-20"
+      <Section
+        id="scope"
+        title="What rental management covers"
+        text={
+          <>
+            Getting ready on your own? Read our{" "}
+            <Link href="/blog/5-checks-before-you-rent-out-your-flat-joka" className={LINK}>
+              five checks before you rent out a flat
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/blog/what-joka-housing-societies-ask-before-tenant-move-in"
+              className={LINK}
+            >
+              what Joka societies ask for
+            </Link>
+            . Between tenants, we can{" "}
+            <Link href="/property-management#care" className={LINK}>
+              look after the vacant flat
+            </Link>
+            .
+          </>
+        }
       >
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-          <div className="reveal mb-10">
-            <p className="type-eyebrow text-[#3D5266]">
-              Before you list
-            </p>
-            <h2 className="type-section mt-2 text-[#262924]">
-              Is your Joka flat ready to rent out?
-            </h2>
-          </div>
-          <RentalReadinessLeadForm />
-        </div>
-      </section>
+        <ServiceTransparencyMatrix matrix={service.matrix} />
+      </Section>
 
-      <ServiceTransparencyMatrix matrix={service.matrix} />
+      <FaqAccordion faqs={service.faqs} tone="white" />
 
-      <FaqAccordion faqs={service.faqs} />
-
-      <RelatedServices
-        items={[
-          {
-            title: "Property Management",
-            description:
-              "Regular visits while the flat is vacant between tenants.",
-            href: "/property-management",
-          },
-          {
-            title: "Maintenance & Repairs",
-            description:
-              "Repairs before and during a tenancy, after you approve the quote.",
-            href: "/property-management#maintenance",
-          },
-          {
-            title: "Owner guides",
-            description:
-              "Checklists on renting out, monsoon checks and society papers.",
-            href: "/blog",
-          },
-        ]}
+      <EnquirySection
+        title="Ask about renting out your flat"
+        text="We will talk through a likely rent range, the repairs worth doing first and what your society office asks for. We reply within 2 working hours, Monday to Saturday."
+        id="rental"
+        details={{ leadType: "rental_assessment", sourcePage: "/rental-management" }}
+        choice={{
+          name: "readyToRent",
+          label: "When will it be ready to rent?",
+          options: [
+            { label: "It is ready now" },
+            { label: "Within 30 days" },
+            { label: "In 1 to 3 months" },
+            { label: "A tenant already lives there" },
+          ],
+        }}
+        askNotes
+        submitLabel="Send my request"
       />
-
-      <ConsultationBand defaultService="rental-management" />
     </>
   );
 }

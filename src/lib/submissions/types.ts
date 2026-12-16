@@ -1,18 +1,15 @@
-export type PropertyStatus = "vacant" | "occupied" | "needs-tenant";
-export type PropertyType = "apartment" | "independent-house" | "gated-villa";
 export type ServiceScope =
   | "property-management"
   | "rental-management"
   | "maintenance";
-export type OwnerLocation = "kolkata" | "other-india" | "nri";
 
 export interface OwnerEnquiryPayload {
-  propertyStatus: PropertyStatus;
-  propertyType: PropertyType;
+  propertyStatus: string;
+  propertyType: string;
   serviceScope: ServiceScope;
   locality: string;
   configuration: string;
-  ownerLocation: OwnerLocation;
+  ownerLocation: string;
   notes: string;
   fullName: string;
   phone: string;
@@ -69,12 +66,6 @@ export interface TenantRequestRecord {
 export interface SubmissionResult {
   ok: true;
   referenceId: string;
-  mode: "sqlite" | "sqlite+webhook" | "webhook" | "local-dev";
   receivedAt: string;
   nextStep?: string;
-}
-
-export interface SubmissionRepository {
-  saveOwnerEnquiry(payload: OwnerEnquiryPayload): Promise<SubmissionResult>;
-  saveTenantRequest(payload: TenantRequestPayload): Promise<SubmissionResult>;
 }

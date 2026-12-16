@@ -1,3 +1,4 @@
+import { formatIndiaDate } from "@/lib/formatDate";
 import { blogRepository } from "@/lib/repositories/blogRepository";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
@@ -17,40 +18,22 @@ export function OwnerGuidesFallback() {
   );
 }
 
-function formatDate(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-export async function OwnerGuidesPreview({
-  eyebrow = "Ibhan blog",
-}: {
-  eyebrow?: string;
-}) {
+export async function OwnerGuidesPreview() {
   await connection();
-  const posts = blogRepository.listPublishedPosts({ limit: SHOWN });
+  const posts = blogRepository.listPublishedPosts(SHOWN);
   const leadPost = posts[0];
   const secondaryPosts = posts.slice(1);
 
   return (
     <section
       id="owner-guides"
-      className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-16 sm:py-24"
+      className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-14 sm:py-20"
     >
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <div className="reveal">
           <div className="flex flex-col justify-between gap-4 border-b border-[#DDD9D0] pb-6 md:flex-row md:items-end">
             <div>
-              <p className="type-eyebrow text-[#3D5266]">
-                {eyebrow}
-              </p>
-              <h2 className="type-section mt-2 text-[#262924]">
+              <h2 className="type-section text-[#262924]">
                 Guides for Joka flat owners
               </h2>
             </div>
@@ -143,7 +126,7 @@ export async function OwnerGuidesPreview({
                       </Link>
                     </h3>
                     <p className="mt-1.5 text-xs text-[#5C635A]">
-                      {post.readTime} · {formatDate(post.publishedAt)}
+                      {post.readTime} · {formatIndiaDate(post.publishedAt)}
                     </p>
                   </div>
                 </article>

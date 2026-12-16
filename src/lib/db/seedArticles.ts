@@ -3,7 +3,7 @@ import type { SqliteDatabase } from "./client";
 import { STARTER_ARTICLES } from "./starterArticles";
 
 /** The date this starter wording was last revised; shown as "updated" on the site. */
-const REVISED_AT = "2026-12-16T09:00:00.000Z";
+const REVISED_AT = "2026-12-16T00:00:00.000Z";
 const AUTHOR = "Ibhan Property Management";
 
 export interface StarterArticle {

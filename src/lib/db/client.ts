@@ -48,6 +48,20 @@ function databasePath(): string {
   );
 }
 
+/** Saves everything or nothing. Must not be nested. */
+export function inTransaction<T>(work: () => T): T {
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = work();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 /** Resident photos sit beside the database, so one persistent disk keeps both. */
 export function uploadsDirectory(): string {
   return path.join(path.dirname(databasePath()), "uploads");

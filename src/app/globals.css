@@ -146,31 +146,12 @@
 }
 
 @theme inline {
-  --color-plaster: var(--ibhan-primary);
-  --color-slate: var(--ibhan-secondary);
-  --color-slate-deep: var(--ibhan-secondary-dark);
-  --color-slate-light: #8fa3b5;
-  --color-tint-slate: var(--tint-slate);
-  --color-brass: var(--ibhan-accent);
-  --color-brass-hover: var(--ibhan-accent-hover);
-  --color-brass-light: #e09f3e;
-  --color-linen: var(--surface-canvas);
-  --color-card: var(--surface-card);
-  --color-stone: var(--surface-subtle);
-  --color-pebble: var(--border-subtle);
-  --color-pebble-firm: var(--border-strong);
-  --color-ink: var(--text-primary);
-  --color-moss: var(--text-secondary);
-  --color-dark-muted: var(--text-on-dark-secondary);
-
-  --font-display: var(--font-text);
   --font-sans: var(--font-text);
-  --font-figures: var(--font-figures);
 }
 
 html {
   /* Section links stop below the sticky header. */
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 6.5rem;
   scroll-behavior: smooth;
   background-color: var(--surface-canvas);
   color: var(--text-primary);
@@ -189,8 +170,17 @@ body {
   font-size: 1rem;
   line-height: 1.65;
   overflow-x: clip;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Lets columns narrow with the screen when a visitor enlarges the text. */
+@layer base {
+  .grid > *,
+  .flex > * {
+    min-width: 0;
+  }
 }
 
 h1,
@@ -245,8 +235,63 @@ h4,
   outline-offset: 2px;
 }
 
-/* One look for every enquiry form field. 16px text stops iPhones zooming in. */
+/* One look for every button and enquiry form field. 16px text stops iPhones zooming in. */
 @layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 0.625rem 1.5rem;
+    overflow-wrap: anywhere;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    transition: background-color 150ms;
+  }
+
+  .btn:disabled {
+    opacity: 0.6;
+  }
+
+  .btn-brass {
+    background-color: #d4943a;
+    color: #1e211d;
+  }
+  .btn-brass:hover {
+    background-color: #c0822d;
+  }
+
+  .btn-dark {
+    background-color: #262924;
+    color: #ffffff;
+  }
+  .btn-dark:hover {
+    background-color: #3d5266;
+  }
+
+  .btn-outline {
+    border-color: var(--border-strong);
+    background-color: #ffffff;
+    color: #262924;
+  }
+  .btn-outline:hover {
+    background-color: #eae6dd;
+  }
+
+  .btn-light-outline {
+    border-color: rgb(245 243 238 / 0.6);
+    color: #f5f3ee;
+  }
+  .btn-light-outline:hover {
+    background-color: rgb(245 243 238 / 0.1);
+  }
+
   .field-label {
     display: block;
     font-size: 0.875rem;
@@ -267,6 +312,10 @@ h4,
     font-size: 1rem;
     font-weight: 400;
     color: var(--text-primary);
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--status-error);
   }
 
   select.field {

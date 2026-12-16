@@ -3,6 +3,7 @@ import {
   clearRateLimit,
   clientAddress,
   consumeRateLimit,
+  hasRecentAttempts,
 } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
 import {
@@ -48,15 +49,17 @@ export async function POST(request: Request) {
     }
 
     // A stranger's wrong guesses must not lock the owner out, so the strict limit
-    // is per visitor. The looser one slows guessing spread over many addresses.
+    // is per visitor. The looser one slows guessing spread over many addresses, but
+    // never refuses a visitor's first try, so it cannot be used to block the owner.
     const accountKey = `auth-account:${email.toLowerCase().slice(0, 254)}`;
     const visitorKey = `${accountKey}:${clientAddress(request)}`;
+    const firstTry = !hasRecentAttempts(visitorKey);
     const visitorRate = consumeRateLimit(visitorKey, MAX_ATTEMPTS_PER_VISITOR);
     if (!visitorRate.allowed) {
       return tooManyAttempts(visitorRate.retryAfterSeconds);
     }
     const accountRate = consumeRateLimit(accountKey, MAX_ATTEMPTS_PER_ACCOUNT);
-    if (!accountRate.allowed) {
+    if (!accountRate.allowed && !firstTry) {
       return tooManyAttempts(accountRate.retryAfterSeconds);
     }
 
@@ -65,7 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Email or password did not match our resident records.",
+          error: "Email or password did not match our records.",
         },
         { status: 401 }
       );

@@ -1,5 +1,7 @@
 "use client";
 
+import { SITE_CONFIG } from "@/config/site";
+import { postJson } from "@/lib/api/postJson";
 import { AlertTriangle, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,21 +25,10 @@ export function TenantSignInForm() {
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await postJson("/api/auth/login", {
           email: email.trim(),
           password,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok || !data.ok) {
-        throw new Error(
-          data.error || "Email or password did not match our resident records."
-        );
-      }
+        }, "Email or password did not match our resident records.");
 
       router.refresh();
     } catch (err) {
@@ -52,7 +43,7 @@ export function TenantSignInForm() {
   }
 
   return (
-    <div className="mx-auto max-w-[540px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
+    <div className="max-w-[540px] rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6 sm:p-8">
       <div className="flex items-start gap-3 border-b border-[#DDD9D0] pb-5">
         <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF1F4] text-[#3D5266]">
           <Lock className="h-5 w-5" aria-hidden="true" />
@@ -83,7 +74,7 @@ export function TenantSignInForm() {
         <div>
           <label
             htmlFor="resident-email"
-            className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+            className="field-label"
           >
             Resident email
           </label>
@@ -96,14 +87,14 @@ export function TenantSignInForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="resident@example.com"
-            className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
+            className="field"
           />
         </div>
 
         <div>
           <label
             htmlFor="resident-password"
-            className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+            className="field-label"
           >
             Password
           </label>
@@ -116,7 +107,7 @@ export function TenantSignInForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter your password"
-            className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
+            className="field"
           />
         </div>
 
@@ -132,7 +123,7 @@ export function TenantSignInForm() {
       <div className="mt-6 border-t border-[#DDD9D0] pt-4 text-sm leading-[1.6] text-[#5C635A]">
         <p>
           Need your resident sign-in details reset? Message your named Ibhan
-          coordinator on WhatsApp or write to dipuraj.thapa@gmail.com.
+          coordinator on WhatsApp or write to {SITE_CONFIG.contactEmail}.
         </p>
         <p className="mt-2">
           Property owner looking for flat management in Joka?{" "}

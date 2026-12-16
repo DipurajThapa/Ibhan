@@ -130,7 +130,7 @@ export function AdminSignInForm({ currentUser }: AdminSignInFormProps) {
         {error && (
           <p
             role="alert"
-            className="rounded-[8px] border border-[#B54B3C]/40 bg-[#FDF3F2] px-3.5 py-2.5 text-sm text-[#8F2D22]"
+            className="rounded-[8px] border border-[#B54B3C]/40 bg-[#FDF3F2] px-3.5 py-2.5 text-sm text-[#92352C]"
           >
             {error}
           </p>

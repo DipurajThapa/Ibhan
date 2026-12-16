@@ -26,13 +26,13 @@ Visual styling follows **Ibhan Brand Guidelines v1.0** paired with a sunlit, War
 
 | Route | Access | Purpose |
 |---|---|---|
-| `/` | Public | Editorial architectural hero (`01/02/03` switcher), Quick Brief & Callback dock, Joka Communities Bento Gallery, Owner Pathways, Proof Switcher, How it works, live Ibhan Blog magazine preview, Owner Notes newsletter, FAQs, Consultation CTA |
-| `/property-management` | Public | Categorized Property Management Hub merging **Vacant & Occupied Care**, **Property Care Assessment Lead Form** (`#property-assessment`), **Maintenance & Repairs Estimate Form** (`#maintenance`), **Scope & Extra Costs**, and live **Owner guides** from the blog |
-| `/rental-management` | Public | Tenant placement, **Rental Readiness & Rent Range Lead Form** (`#rental-assessment`), KYC & police verification coordination, move-in inventory, direct-to-owner rent |
-| `/blog` | Public | Live SQLite-backed Joka Homeowner Blog with topic filters and keyword search |
-| `/blog/[slug]` | Public | Full editorial article page with `BlogPosting` JSON-LD, **Article Checklist Lead Capture**, and related reading |
-| `/about` | Public | Local Joka focus, responsibility table, coverage zones, and **15-Minute Coordinator Call Lead Form** (`#book-coordinator`) |
-| `/contact` | Public | 3-step owner enquiry & WhatsApp desk |
+| `/` | Public | Hero, two services, how it works, sample reports, areas covered, questions, guides, and the call-back form (`#enquire`) |
+| `/property-management` | Public | Vacant flat care and family homes (`#care`), what is covered (`#scope`), repairs (`#maintenance`), questions, and one enquiry form (`#enquire`). Repairs are part of this page, not a menu item |
+| `/rental-management` | Public | What the owner decides, what is covered (`#scope`), questions, and the enquiry form (`#enquire`) |
+| `/blog` | Public | Articles with topic filters and search, and the Owner Notes sign-up |
+| `/blog/[slug]` | Public | Article with `BlogPosting` JSON-LD, checklist request, Owner Notes sign-up and related reading |
+| `/about` | Public | Local focus, who does what, and the 15-minute call form (`#enquire`) |
+| `/contact` | Public | One-step enquiry form, phone, email and WhatsApp. `?service=` and `?area=` fill in the first two answers |
 | `/tenant-support` | **Authenticated (`tenant`)** | Resident Portal for verified Joka residents to log repair requests (`IBH-TNT-...`) and view synced technician assignments & coordinator updates |
 | `/admin` | **Authenticated (`admin`)** | Staff **Automated Lead Pipeline & Follow-Up Tasks** CRM, Owner Enquiries/Callbacks, Resident Repairs sync, Newsletter Subscribers CSV export, and Blog CMS |
 | `/newsletter/unsubscribe`, `/privacy`, `/terms` | Public | Opt-out & legal compliance pages |

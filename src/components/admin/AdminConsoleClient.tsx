@@ -1,5 +1,9 @@
 "use client";
 
+import { focusOnMount } from "@/components/forms/focusOnMount";
+import { fetchOrExplain } from "@/lib/api/postJson";
+import { NOT_ASKED } from "@/lib/api/validation";
+import { formatIndiaDate } from "@/lib/formatDate";
 import { LeadPipelineTab } from "@/components/admin/LeadPipelineTab";
 import { ResidentAccountRow } from "@/components/admin/ResidentAccountRow";
 import { SUMMARY_MAX, SUMMARY_MIN, TITLE_MAX } from "@/lib/blog/publishRules";
@@ -71,18 +75,6 @@ function withoutKey<T>(drafts: Record<number, T>, id: number): Record<number, T>
   const next = { ...drafts };
   delete next[id];
   return next;
-}
-
-function formatDate(iso: string): string {
-  if (!iso) return "—";
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
@@ -177,15 +169,15 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
   const fetchAllWorkspaceData = useCallback(async () => {
     const [ovRes, ldRes, tkRes, enqRes, cbRes, repRes, subRes, resRes, postRes] =
       await Promise.all([
-        fetch("/api/admin/overview"),
-        fetch("/api/admin/crm/leads"),
-        fetch("/api/admin/crm/tasks"),
-        fetch("/api/admin/crm/enquiries"),
-        fetch("/api/admin/crm/callbacks"),
-        fetch("/api/admin/crm/tenant-requests"),
-        fetch("/api/admin/crm/subscribers"),
-        fetch("/api/admin/crm/residents"),
-        fetch("/api/admin/posts"),
+        fetchOrExplain("/api/admin/overview"),
+        fetchOrExplain("/api/admin/crm/leads"),
+        fetchOrExplain("/api/admin/crm/tasks"),
+        fetchOrExplain("/api/admin/crm/enquiries"),
+        fetchOrExplain("/api/admin/crm/callbacks"),
+        fetchOrExplain("/api/admin/crm/tenant-requests"),
+        fetchOrExplain("/api/admin/crm/subscribers"),
+        fetchOrExplain("/api/admin/crm/residents"),
+        fetchOrExplain("/api/admin/posts"),
       ]);
 
     if (
@@ -269,6 +261,9 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     };
   }, [applyLoadedPayload, fetchAllWorkspaceData]);
 
+  /** No number until the records have loaded, so a failure never reads as zero. */
+  const count = (items: unknown[]) => (stats ? ` (${items.length})` : "");
+
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.refresh();
@@ -339,7 +334,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
         : "/api/admin/posts";
       const method = editingPostId ? "PATCH" : "POST";
 
-      const response = await fetch(endpoint, {
+      const response = await fetchOrExplain(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -356,7 +351,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
         }),
       });
 
-      const payload = (await response.json()) as {
+      const payload = (await response.json().catch(() => ({}))) as {
         error?: string;
         post?: BlogPostDetail;
       };
@@ -386,7 +381,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/admin/posts/${post.id}`, init);
+      const res = await fetchOrExplain(`/api/admin/posts/${post.id}`, init);
       if (res.status === 401) {
         throw new Error(
           "Your sign-in has expired, so nothing was changed. Reload the page and sign in again."
@@ -450,7 +445,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/enquiries/${id}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/enquiries/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
@@ -477,7 +472,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/callbacks/${id}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/callbacks/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
@@ -504,7 +499,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/tenant-requests/${id}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/tenant-requests/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
@@ -526,12 +521,12 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch("/api/admin/crm/residents", {
+      const res = await fetchOrExplain("/api/admin/crm/residents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newResident),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Unable to create resident.");
       setNotice(`Registered resident portal account for ${newResident.email}.`);
       setNewResident({
@@ -597,11 +592,11 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
         {(
           [
             { id: "overview", label: "Overview" },
-            { id: "pipeline", label: `Lead Pipeline (${leads.length})` },
-            { id: "crm", label: `Owner Forms (${enquiries.length})` },
-            { id: "repairs", label: `Resident Repairs (${tenantRequests.length})` },
-            { id: "subscribers", label: `Subscribers (${subscribers.length})` },
-            { id: "blog", label: `Blog CMS (${posts.length})` },
+            { id: "pipeline", label: `Lead Pipeline${count(leads)}` },
+            { id: "crm", label: `Owner Forms${count(enquiries)}` },
+            { id: "repairs", label: `Resident Repairs${count(tenantRequests)}` },
+            { id: "subscribers", label: `Subscribers${count(subscribers)}` },
+            { id: "blog", label: `Blog CMS${count(posts)}` },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -635,8 +630,10 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
 
       {error && (
         <div
+          ref={focusOnMount}
+          tabIndex={-1}
           role="alert"
-          className="rounded-[10px] border border-[#B54B3C]/40 bg-[#FDF3F2] px-4 py-3 text-sm font-medium text-[#8F2D22]"
+          className="rounded-[10px] border border-[#B54B3C]/40 bg-[#FDF3F2] px-4 py-3 text-sm font-medium text-[#92352C]"
         >
           {error}
         </div>
@@ -645,6 +642,23 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
       {loading ? (
         <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8 text-base text-[#52564F]">
           Loading Joka operational records...
+        </div>
+      ) : !stats ? (
+        <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-8">
+          <p className="text-base text-[#52564F]">
+            The records did not load, so nothing is shown here yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setLoading(true);
+              void loadWorkspaceData();
+            }}
+            className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#262924] px-5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#3D5266]"
+          >
+            Try again
+          </button>
         </div>
       ) : (
         <>
@@ -805,19 +819,27 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EAE6DD] pb-4">
                             <div>
                               <span className="type-figure text-xs font-semibold text-[#5B7186]">
-                                {item.referenceId} · {formatDate(item.createdAt)}
+                                {item.referenceId} · {formatIndiaDate(item.createdAt)}
                               </span>
                               <h2 className="mt-1 text-lg font-semibold text-[#262924]">
                                 {item.fullName} — {item.locality}
                               </h2>
                               <p className="text-sm text-[#52564F]">
-                                {item.propertyType} ({item.propertyStatus}) ·{" "}
-                                {item.serviceScope} · {item.configuration || "Config N/A"} · Owner location:{" "}
-                                {item.ownerLocation}
+                                {[
+                                  item.serviceScope,
+                                  item.propertyType,
+                                  item.propertyStatus,
+                                  item.configuration,
+                                  item.ownerLocation,
+                                ]
+                                  .filter((detail) => detail && detail !== NOT_ASKED)
+                                  .join(" · ")}
                               </p>
                               <p className="mt-1 text-sm text-[#1E211D]">
-                                Phone: {item.phone} · Email: {item.email} · Prefers:{" "}
-                                {item.preferredContactTime}
+                                Phone: {item.phone}
+                                {item.email && ` · Email: ${item.email}`}
+                                {item.preferredContactTime !== NOT_ASKED &&
+                                  ` · Prefers: ${item.preferredContactTime}`}
                               </p>
                               {item.notes && (
                                 <p className="mt-2 rounded-[6px] bg-[#F5F3EE] px-3 py-2 text-sm text-[#52564F]">
@@ -891,7 +913,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                       >
                         <div>
                           <span className="type-figure text-xs font-semibold text-[#5B7186]">
-                            {cb.referenceId} · {formatDate(cb.createdAt)}
+                            {cb.referenceId} · {formatIndiaDate(cb.createdAt)}
                           </span>
                           <p className="mt-1 text-base font-semibold text-[#262924]">
                             {cb.fullName} · {cb.phone}
@@ -975,7 +997,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="type-figure text-xs font-semibold text-[#3D5266]">
-                            {req.referenceId} · {formatDate(req.createdAt)}
+                            {req.referenceId} · {formatIndiaDate(req.createdAt)}
                           </span>
                           <span className="rounded-full bg-[#EEF1F4] px-3 py-0.5 text-xs font-semibold text-[#3D5266]">
                             {req.urgency} · {req.issueCategory}
@@ -1208,7 +1230,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         <td className="px-4 py-3 text-[#52564F]">{sub.sourcePage}</td>
                         <td className="px-4 py-3 text-[#2F6248]">{sub.status}</td>
                         <td className="px-4 py-3 text-[#52564F]">
-                          {formatDate(sub.subscribedAt)}
+                          {formatIndiaDate(sub.subscribedAt)}
                         </td>
                       </tr>
                     ))}
@@ -1457,7 +1479,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                                   prev.filter((_, i) => i !== idx)
                                 )
                               }
-                              className="text-xs text-[#8F2D22] hover:underline"
+                              className="text-xs text-[#92352C] hover:underline"
                             >
                               Remove
                             </button>
@@ -1542,7 +1564,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                           {post.title}
                         </h3>
                         <p className="mt-0.5 text-xs text-[#52564F]">
-                          /{post.slug} · Updated {formatDate(post.updatedAt)}
+                          /{post.slug} · Updated {formatIndiaDate(post.updatedAt)}
                         </p>
                       </div>
                     </div>
@@ -1575,7 +1597,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
                         data-testid={`cms-delete-${post.slug}`}
                         aria-label={`Delete ${post.title}`}
                         onClick={() => void handleDeletePost(post)}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#B54B3C]/40 px-3 text-xs font-medium text-[#8F2D22] hover:bg-[#FDF3F2]"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#B54B3C]/40 px-3 text-xs font-medium text-[#92352C] hover:bg-[#FDF3F2]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Delete</span>

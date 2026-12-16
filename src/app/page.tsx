@@ -1,13 +1,13 @@
-import { QuickOnboardingBar } from "@/components/forms/QuickOnboardingBar";
-import { AudiencePathways } from "@/components/sections/AudiencePathways";
-import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { EditorialHero } from "@/components/sections/EditorialHero";
 import { EditorialStatement } from "@/components/sections/EditorialStatement";
+import { EnquirySection } from "@/components/sections/EnquirySection";
 import { FaqAccordion } from "@/components/sections/FaqAccordion";
 import { JokaCommunitiesShowcase } from "@/components/sections/JokaCommunitiesShowcase";
-import { NewsletterSignupSection } from "@/components/sections/NewsletterSignupSection";
 import { OwnerGuidesFallback, OwnerGuidesPreview } from "@/components/sections/OwnerGuidesPreview";
+import { PhotoCard } from "@/components/sections/PhotoCard";
 import { ProcessTimeline } from "@/components/sections/ProcessTimeline";
+import { Section } from "@/components/sections/Section";
+import { MEDIA_ASSETS } from "@/config/media";
 import { HOME_FAQS } from "@/data/services";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
@@ -22,44 +22,58 @@ export const metadata = pageMetadata({
 export default function HomePage() {
   return (
     <>
-      {/* 1. Sunlit Architectural Editorial Hero on Warm Linen (#F5F3EE) */}
       <EditorialHero />
 
-      {/* 2. Elevated Quick Brief & Callback Dock (#quick-brief) */}
-      <section
-        id="quick-brief"
-        className="border-t border-[#DDD9D0] bg-[#F5F3EE] py-10 sm:py-12"
+      <Section
+        id="services"
+        title="Care for vacant flats and rented homes"
+        text="Choose the one that fits your home. You can move from one to the other when a tenant arrives or leaves."
       >
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
-          <QuickOnboardingBar />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <PhotoCard
+            photo={MEDIA_ASSETS.vacantCare}
+            title="Property management"
+            text="For a flat that is closed, or a home your family lives in."
+            points={[
+              "Visits on fixed days to air the rooms and run the water",
+              "Monsoon checks on balcony drains, windows and walls",
+              "Electricity meter photos and society bill reminders",
+              "Repairs supervised after you approve a written quote",
+            ]}
+            link={{ label: "See property management", href: "/property-management" }}
+          />
+          <PhotoCard
+            photo={MEDIA_ASSETS.occupiedCare}
+            title="Rental management"
+            text="For a flat you want to rent out without being there."
+            points={[
+              "A realistic rent range and the small repairs worth doing first",
+              "Viewings, tenant papers and police details",
+              "Rent paid into your own bank or NRO account",
+              "Photo record at move-in and move-out",
+            ]}
+            link={{ label: "See rental management", href: "/rental-management" }}
+          />
         </div>
-      </section>
+      </Section>
 
-      {/* 3. Priority Joka Communities Asymmetric Bento Gallery on Pure White */}
-      <JokaCommunitiesShowcase />
-
-      {/* 4. Built For Joka Owners Interactive Pathway Split on Warm Linen */}
-      <AudiencePathways />
-
-      {/* 5. Owner Proof Switcher on Deep Plaster (#262924) */}
-      <EditorialStatement />
-
-      {/* 6. Visual 4-Step Process Strip on Pure White */}
       <ProcessTimeline />
+      <EditorialStatement />
+      <JokaCommunitiesShowcase />
+      <FaqAccordion faqs={HOME_FAQS} tone="white" />
 
-      {/* 7. Live Ibhan Blog Magazine Preview on Warm Linen */}
       <Suspense fallback={<OwnerGuidesFallback />}>
         <OwnerGuidesPreview />
       </Suspense>
 
-      {/* 8. Owner Notes Newsletter on Pure White */}
-      <NewsletterSignupSection sourcePage="home" surface="white" />
-
-      {/* 9. Concise Joka FAQs on Warm Linen */}
-      <FaqAccordion faqs={HOME_FAQS} surface="linen" />
-
-      {/* 10. Deep Slate Closing CTA (#3D5266) */}
-      <ConsultationBand />
+      <EnquirySection
+        title="Request a call back"
+        text="Leave your name and number. We reply within 2 working hours, Monday to Saturday."
+        id="callback"
+        endpoint="/api/callbacks"
+        details={{ sourcePage: "home" }}
+        submitLabel="Request a call back"
+      />
     </>
   );
 }

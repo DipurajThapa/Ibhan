@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generateReferenceId, sanitizeFileName } from "@/lib/api/validation";
+import type { LeadWorkflowResult } from "@/lib/crm/types";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
 import { getDb, uploadsDirectory } from "@/lib/db/client";
 import { mirrorToWebhook } from "./webhook";
@@ -8,7 +9,6 @@ import type {
   IssueCategory,
   OwnerEnquiryPayload,
   RequestUrgency,
-  SubmissionRepository,
   SubmissionResult,
   TenantRequestPayload,
   TenantRequestRecord,
@@ -17,48 +17,40 @@ import type {
 const NEXT_STEP_MESSAGE =
   "A named Ibhan coordinator in Joka will reply within 2 working hours (Monday to Saturday).";
 
-export class SqliteSubmissionRepository implements SubmissionRepository {
-  async saveOwnerEnquiry(payload: OwnerEnquiryPayload): Promise<SubmissionResult> {
+export class SqliteSubmissionRepository {
+  saveOwnerEnquiry(payload: OwnerEnquiryPayload): LeadWorkflowResult {
     const referenceId = generateReferenceId("IBH-OWN");
     const receivedAt = new Date().toISOString();
     const db = getDb();
 
-    db.prepare(`
-      INSERT INTO owner_enquiries (
-        reference_id, property_status, property_type, service_scope,
-        locality, configuration, owner_location, notes,
-        full_name, phone, email, preferred_contact_time,
-        whatsapp_consent, source_page, status, sheets_synced, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?)
-    `).run(
-      referenceId,
-      payload.propertyStatus,
-      payload.propertyType,
-      payload.serviceScope,
-      payload.locality,
-      payload.configuration,
-      payload.ownerLocation,
-      payload.notes,
-      payload.fullName,
-      payload.phone,
-      payload.email,
-      payload.preferredContactTime,
-      payload.whatsappConsent ? 1 : 0,
-      payload.sourcePage || "contact",
-      receivedAt
-    );
+    const saveEnquiry = () => {
+      db.prepare(`
+        INSERT INTO owner_enquiries (
+          reference_id, property_status, property_type, service_scope,
+          locality, configuration, owner_location, notes,
+          full_name, phone, email, preferred_contact_time,
+          whatsapp_consent, source_page, status, sheets_synced, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?)
+      `).run(
+        referenceId,
+        payload.propertyStatus,
+        payload.propertyType,
+        payload.serviceScope,
+        payload.locality,
+        payload.configuration,
+        payload.ownerLocation,
+        payload.notes,
+        payload.fullName,
+        payload.phone,
+        payload.email,
+        payload.preferredContactTime,
+        payload.whatsappConsent ? 1 : 0,
+        payload.sourcePage || "contact",
+        receivedAt
+      );
+    };
 
-    mirrorToWebhook(
-      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
-      { kind: "owner_enquiry", referenceId, receivedAt, payload },
-      () =>
-        db
-          .prepare("UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?")
-          .run(referenceId)
-    );
-
-    // Also route into unified automated CRM pipeline
-    await captureAndAutomateLead(
+    const result = captureAndAutomateLead(
       {
         leadType: "owner_enquiry",
         persona:
@@ -77,22 +69,21 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
         ownerLocation: payload.ownerLocation,
         whatsappConsent: payload.whatsappConsent,
         notes: payload.notes,
-        metadata: {
-          propertyStatus: payload.propertyStatus,
-          serviceScope: payload.serviceScope,
-          preferredContactTime: payload.preferredContactTime,
-        },
+        metadata: { service: payload.serviceScope },
       },
-      { overrideReferenceId: referenceId }
+      { referenceId, save: saveEnquiry }
     );
 
-    return {
-      ok: true,
-      referenceId,
-      mode: "sqlite",
-      receivedAt,
-      nextStep: NEXT_STEP_MESSAGE,
-    };
+    mirrorToWebhook(
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+      { kind: "owner_enquiry", referenceId, receivedAt, payload },
+      () =>
+        db
+          .prepare("UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?")
+          .run(referenceId)
+    );
+
+    return result;
   }
 
   async saveTenantRequest(payload: TenantRequestPayload): Promise<SubmissionResult> {
@@ -149,7 +140,6 @@ export class SqliteSubmissionRepository implements SubmissionRepository {
     return {
       ok: true,
       referenceId,
-      mode: "sqlite",
       receivedAt,
       nextStep: NEXT_STEP_MESSAGE,
     };

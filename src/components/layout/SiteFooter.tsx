@@ -1,5 +1,4 @@
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { CookiePreferencesButton } from "@/components/layout/CookiePreferencesButton";
 import { FOOTER_NAV, SITE_CONFIG, buildWhatsAppUrl } from "@/config/site";
 import { Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
@@ -14,7 +13,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8 lg:px-10 lg:py-16">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand & Real Local Address */}
-          <div className="lg:col-span-5">
+          <div className="md:col-span-2 lg:col-span-5">
             <BrandLogo tone="dark" variant="footer" />
             <p className="mt-4 max-w-sm text-base leading-relaxed text-[#B8BDB3]">
               Vacant flat care, rental management and supervised repairs for
@@ -47,7 +46,7 @@ export function SiteFooter() {
                 />
                 <a
                   href={`mailto:${SITE_CONFIG.contactEmail}`}
-                  className="inline-flex min-h-[44px] items-center text-[#F5F3EE] underline decoration-[#8FA3B5]/60 underline-offset-4 transition-colors duration-150 hover:text-[#E09F3E]"
+                  className="[overflow-wrap:anywhere] inline-flex min-h-[44px] items-center text-[#F5F3EE] underline decoration-[#8FA3B5]/60 underline-offset-4 transition-colors duration-150 hover:text-[#E09F3E]"
                 >
                   {SITE_CONFIG.contactEmail}
                 </a>
@@ -118,7 +117,6 @@ export function SiteFooter() {
             >
               Terms
             </Link>
-            {SITE_CONFIG.analyticsEnabled && <CookiePreferencesButton />}
           </div>
         </div>
       </div>

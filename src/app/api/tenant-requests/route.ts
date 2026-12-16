@@ -2,7 +2,9 @@ import { checkRateLimit } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
 import {
   ALLOWED_ATTACHMENT_MIMES,
-  isValidPhone, PHONE_ERROR,   normalizePhone,
+  isValidPhone,
+  normalizePhone,
+  PHONE_ERROR,
 } from "@/lib/api/validation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { sqliteSubmissionRepo } from "@/lib/submissions/sqliteSubmissionRepository";
@@ -72,7 +74,6 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         referenceId: "IBH-TNT-FILTERED",
-        mode: "sqlite",
         receivedAt: new Date().toISOString(),
       });
     }

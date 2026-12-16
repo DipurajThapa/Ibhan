@@ -1,3 +1,4 @@
+import { buildWhatsAppUrl } from "@/config/site";
 import { checkRateLimit } from "@/lib/api/rateLimit";
 import { readJson } from "@/lib/api/readJson";
 import { isValidEmail, isValidPhone, PHONE_ERROR, normalizePhone } from "@/lib/api/validation";
@@ -31,17 +32,9 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         referenceId: "IBH-LD-FILTERED",
-        leadId: 0,
-        leadScore: 0,
-        priority: "standard",
-        stage: "new",
         assignedCoordinator: "Joka Home Care Team",
         slaSummary: "Received",
-        nextStep: "A coordinator will review your enquiry.",
-        recommendedPlan: "Property Stewardship",
-        whatsappUrl: "https://wa.me/919611987667",
-        automatedTasksCount: 0,
-        receivedAt: new Date().toISOString(),
+        whatsappUrl: buildWhatsAppUrl("Hello Ibhan Property Management."),
       });
     }
 
@@ -101,7 +94,7 @@ export async function POST(request: Request) {
         .filter(([, v]) => Boolean(v))
     );
 
-    const result = await captureAndAutomateLead({
+    const result = captureAndAutomateLead({
       leadType: rawLeadType,
       persona,
       sourcePage: String(body.sourcePage || "website").trim().slice(0, 100),
@@ -109,9 +102,9 @@ export async function POST(request: Request) {
       phone,
       email: email.slice(0, 160),
       locality: locality.slice(0, 160),
-      propertyType: String(body.propertyType || "apartment").trim().slice(0, 60),
+      propertyType: String(body.propertyType || "").trim().slice(0, 60),
       configuration: String(body.configuration || "").trim().slice(0, 80),
-      ownerLocation: String(body.ownerLocation || "kolkata").trim().slice(0, 40),
+      ownerLocation: String(body.ownerLocation || "").trim().slice(0, 40),
       urgency,
       whatsappConsent: Boolean(body.whatsappConsent),
       notes: String(body.notes || "").trim().slice(0, 1000),

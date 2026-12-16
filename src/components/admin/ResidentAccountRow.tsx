@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchOrExplain } from "@/lib/api/postJson";
 import type { AdminResidentAccount } from "@/lib/repositories/crmRepository";
 import { useState, type FormEvent } from "react";
 
@@ -31,13 +32,13 @@ export function ResidentAccountRow({
     onError(null);
     onNotice(null);
     try {
-      const res = await fetch(`/api/admin/crm/residents/${resident.id}`, {
+      const res = await fetchOrExplain(`/api/admin/crm/residents/${resident.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
       });
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || "Unable to update resident.");
       }
       setResetOpen(false);

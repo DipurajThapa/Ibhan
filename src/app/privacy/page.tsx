@@ -1,4 +1,3 @@
-import { ConsultationBand } from "@/components/sections/ConsultationBand";
 import { PageHero } from "@/components/sections/PageHero";
 import { SITE_CONFIG } from "@/config/site";
 import { pageMetadata } from "@/lib/seo/metadata";
@@ -19,9 +18,7 @@ export default function PrivacyPage() {
           { label: "Home", href: "/" },
           { label: "Privacy Notice" },
         ]}
-        eyebrow="Privacy Notice"
-        titlePlain="How we handle"
-        titleItalic="your details"
+        title="How we handle your details"
         intro="We ask only for the information needed to assess your flat, schedule repairs, or send Owner Notes when you opt in."
       />
 
@@ -34,8 +31,9 @@ export default function PrivacyPage() {
               </h2>
               <p>
                 When you send an owner enquiry, callback request, or resident
-                repair request, we record your name, phone number, locality or
-                flat reference, and request notes solely to coordinate the next
+                repair request, we record your name, phone number, email address
+                if you give one, locality or flat reference, and request notes
+                solely to coordinate the next
                 step and assign a local coordinator.
               </p>
               <p>
@@ -67,9 +65,7 @@ export default function PrivacyPage() {
                 3. Cookies and choices
               </h2>
               <p>
-                {SITE_CONFIG.analyticsEnabled
-                  ? "Essential cookies keep residents and staff signed in. Analytics cookies run only if you accept them in our cookie notice, and you can change that choice at any time from Cookie preferences in the footer."
-                  : "We use one essential cookie, which keeps residents and staff signed in. We do not use analytics or advertising cookies."}
+                We use one essential cookie, which keeps residents and staff signed in. We do not use analytics or advertising cookies.
               </p>
             </section>
 
@@ -93,8 +89,6 @@ export default function PrivacyPage() {
           </div>
         </div>
       </section>
-
-      <ConsultationBand />
     </>
   );
 }

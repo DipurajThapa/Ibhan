@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndiaDate } from "@/lib/formatDate";
 import { BLOG_CATEGORIES, type BlogPostSummary } from "@/lib/blog/types";
 import { ArrowRight, Search } from "lucide-react";
 import Image from "next/image";
@@ -11,16 +12,7 @@ interface BlogIndexClientProps {
   searchWords: Record<number, string>;
 }
 
-function formatPublishedDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
+const LONG_DATE = { day: "numeric", month: "long", year: "numeric" } as const;
 
 export function BlogIndexClient({ posts, searchWords }: BlogIndexClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -121,6 +113,7 @@ export function BlogIndexClient({ posts, searchWords }: BlogIndexClientProps) {
                   alt={leadPost.coverAlt}
                   fill
                   priority
+                  fetchPriority="high"
                   sizes="(max-width: 1024px) 100vw, 58vw"
                   className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
                 />
@@ -143,7 +136,7 @@ export function BlogIndexClient({ posts, searchWords }: BlogIndexClientProps) {
                 </p>
                 <p className="mt-4 text-xs font-medium text-[#5C635A]">
                   {leadPost.authorName} ·{" "}
-                  {formatPublishedDate(leadPost.publishedAt)}
+                  {formatIndiaDate(leadPost.publishedAt, LONG_DATE)}
                 </p>
                 <Link
                   href={`/blog/${leadPost.slug}`}
@@ -194,7 +187,7 @@ export function BlogIndexClient({ posts, searchWords }: BlogIndexClientProps) {
                       {post.summary}
                     </p>
                     <div className="mt-4 flex items-center justify-between border-t border-[#DDD9D0] pt-3 text-xs text-[#5C635A]">
-                      <span>{formatPublishedDate(post.publishedAt)}</span>
+                      <span>{formatIndiaDate(post.publishedAt, LONG_DATE)}</span>
                       <Link
                         href={`/blog/${post.slug}`}
                         className="inline-flex items-center gap-1 font-semibold text-[#262924] hover:text-[#3D5266]"

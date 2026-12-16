@@ -1,5 +1,6 @@
 "use client";
 
+import { postJson } from "@/lib/api/postJson";
 import { WhatsAppButton } from "@/components/sections/WhatsAppButton";
 import type {
   IssueCategory,
@@ -7,7 +8,7 @@ import type {
   TenantAttachment,
   TenantRequestRecord,
 } from "@/lib/submissions/types";
-import { AlertTriangle, CheckCircle2, ChevronDown, Paperclip } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Paperclip } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { isValidPhone, normalizePhone, PHONE_ERROR } from "@/lib/api/validation";
 import { focusOnMount } from "./focusOnMount";
@@ -95,10 +96,7 @@ export function TenantSupportForm({
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/tenant-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await postJson<{ referenceId: string; receivedAt?: string }>("/api/tenant-requests", {
           tenantName: tenantName.trim(),
           phone: phone.trim(),
           propertyReference: propertyReference.trim(),
@@ -108,13 +106,7 @@ export function TenantSupportForm({
           description: description.trim(),
           attachment,
           website: websiteHoneypot,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || "Unable to send your request right now.");
-      }
+        }, "Unable to send your request right now.");
 
       setReferenceId(data.referenceId);
       onRequestCreated?.({
@@ -228,7 +220,7 @@ export function TenantSupportForm({
           <div>
             <label
               htmlFor="tenant-name"
-              className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+              className="field-label"
             >
               Your name
             </label>
@@ -239,14 +231,14 @@ export function TenantSupportForm({
               value={tenantName}
               onChange={(e) => setTenantName(e.target.value)}
               placeholder="Riya Sen"
-              className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D]"
+              className="field"
             />
           </div>
 
           <div>
             <label
               htmlFor="tenant-phone"
-              className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+              className="field-label"
             >
               Phone
             </label>
@@ -263,9 +255,7 @@ export function TenantSupportForm({
               placeholder="+91 98300 12345"
               aria-invalid={Boolean(phoneError)}
               aria-describedby={phoneError ? "tenant-phone-error" : undefined}
-              className={`h-12 w-full rounded-[8px] border bg-[#FFFFFF] px-3.5 text-base text-[#1E211D] ${
-                phoneError ? "border-[#B5453A]" : "border-[#767D73]"
-              }`}
+              className="field"
             />
             {phoneError && (
               <p id="tenant-phone-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm text-[#92352C]">
@@ -279,7 +269,7 @@ export function TenantSupportForm({
         <div>
           <label
             htmlFor="tenant-property"
-            className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+            className="field-label"
           >
             Flat
           </label>
@@ -291,7 +281,7 @@ export function TenantSupportForm({
             onChange={(e) => setPropertyReference(e.target.value)}
             readOnly={Boolean(defaultUser?.propertyReference)}
             placeholder="e.g. Flat 3B, Godrej Se7en, Joka"
-            className="h-12 w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3.5 text-base text-[#1E211D] read-only:border-[#DDD9D0] read-only:bg-[#F5F3EE]"
+            className="field read-only:border-[#DDD9D0] read-only:bg-[#F5F3EE]"
           />
         </div>
 
@@ -299,18 +289,17 @@ export function TenantSupportForm({
           <div>
             <label
               htmlFor="tenant-category"
-              className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+              className="field-label"
             >
               Area of issue
             </label>
-            <div className="relative">
-              <select
+            <select
                 id="tenant-category"
                 value={issueCategory}
                 onChange={(e) =>
                   setIssueCategory(e.target.value as IssueCategory)
                 }
-                className="h-12 w-full appearance-none rounded-[8px] border border-[#767D73] bg-[#FFFFFF] pl-3.5 pr-9 text-base text-[#1E211D]"
+                className="field"
               >
                 <option value="plumbing">Plumbing / Water</option>
                 <option value="electrical">Electrical</option>
@@ -320,50 +309,38 @@ export function TenantSupportForm({
                 <option value="society-common">Society / Common Area</option>
                 <option value="other">Other</option>
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C635A]"
-              />
-            </div>
           </div>
 
           <div>
             <label
               htmlFor="tenant-urgency"
-              className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+              className="field-label"
             >
               Urgency
             </label>
-            <div className="relative">
-              <select
+            <select
                 id="tenant-urgency"
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as RequestUrgency)}
-                className="h-12 w-full appearance-none rounded-[8px] border border-[#767D73] bg-[#FFFFFF] pl-3.5 pr-9 text-base text-[#1E211D]"
+                className="field"
               >
                 <option value="routine">Routine (24–48 hrs)</option>
                 <option value="urgent">Urgent (active leak / power fault)</option>
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C635A]"
-              />
-            </div>
           </div>
 
           <div className="sm:col-span-2 lg:col-span-1">
             <label
               htmlFor="tenant-window"
-              className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+              className="field-label"
             >
               Preferred visit time
             </label>
-            <div className="relative">
-              <select
+            <select
                 id="tenant-window"
                 value={preferredWindow}
                 onChange={(e) => setPreferredWindow(e.target.value)}
-                className="h-12 w-full appearance-none rounded-[8px] border border-[#767D73] bg-[#FFFFFF] pl-3.5 pr-9 text-base text-[#1E211D]"
+                className="field"
               >
                 <option value="Weekday morning (10 am – 1 pm)">
                   Weekday morning (10 am – 1 pm)
@@ -375,18 +352,13 @@ export function TenantSupportForm({
                   Saturday (10 am – 5 pm)
                 </option>
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C635A]"
-              />
-            </div>
           </div>
         </div>
 
         <div>
           <label
             htmlFor="tenant-description"
-            className="mb-2 block text-[13px] font-medium text-[#1E211D]"
+            className="field-label"
           >
             What needs attention?
           </label>
@@ -397,12 +369,12 @@ export function TenantSupportForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Kitchen tap is leaking under the sink."
-            className="w-full rounded-[8px] border border-[#767D73] bg-[#FFFFFF] p-3.5 text-base leading-[1.6] text-[#1E211D]"
+            className="field py-3 leading-[1.6]"
           />
         </div>
 
         <div>
-          <span className="mb-2 block text-[13px] font-medium text-[#1E211D]">
+          <span className="field-label mb-2">
             Photos (optional)
           </span>
           <input

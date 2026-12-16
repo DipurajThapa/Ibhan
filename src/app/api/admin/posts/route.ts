@@ -1,7 +1,8 @@
 import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi } from "@/lib/auth/session";
-import { findPublishProblem } from "@/lib/blog/publishRules";
-import type { BlogPostSection, BlogPostStatus } from "@/lib/blog/types";
+import { DUPLICATE_TITLE_ERROR, findPublishProblem } from "@/lib/blog/publishRules";
+import { cleanSections } from "@/lib/blog/sections";
+import type { BlogPostStatus } from "@/lib/blog/types";
 import { blogRepository } from "@/lib/repositories/blogRepository";
 import { NextResponse } from "next/server";
 
@@ -34,18 +35,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const rawSections = Array.isArray(body.bodySections) ? body.bodySections : [];
-    const bodySections: BlogPostSection[] = rawSections
-      .map((item) => {
-        const obj = item as Record<string, unknown>;
-        return {
-          heading: String(obj.heading || "").trim(),
-          paragraphs: Array.isArray(obj.paragraphs)
-            ? obj.paragraphs.map((p) => String(p || "").trim()).filter(Boolean)
-            : [],
-        };
-      })
-      .filter((sec) => sec.heading || sec.paragraphs.length > 0);
+    const bodySections = cleanSections(body.bodySections);
 
     if (bodySections.length === 0) {
       return NextResponse.json(
@@ -59,7 +49,11 @@ export async function POST(request: Request) {
 
     const slug = body.slug ? String(body.slug) : undefined;
     const coverAlt = String(body.coverAlt || "");
-    const problem = status === "published" ? findPublishProblem({ title, slug, summary, coverAlt }) : null;
+    const problem =
+      status === "published"
+        ? findPublishProblem({ title, slug, summary, coverAlt }) ||
+          (blogRepository.hasPublishedTitle(title) && DUPLICATE_TITLE_ERROR)
+        : null;
     if (problem) {
       return NextResponse.json({ error: problem }, { status: 400 });
     }

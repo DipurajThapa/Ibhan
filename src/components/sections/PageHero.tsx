@@ -1,68 +1,60 @@
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import type { MediaAsset } from "@/config/media";
 import type { Crumb } from "@/lib/seo/structuredData";
 import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 interface PageHeroProps {
   breadcrumbs: Crumb[];
-  eyebrow: string;
-  titlePlain: string;
-  titleItalic?: string;
+  title: string;
   intro: string;
-  ctaLabel?: string;
-  ctaHref?: string;
-  secondaryLabel?: string;
-  secondaryHref?: string;
+  photo?: MediaAsset;
+  cta?: { label: string; href: string };
+  secondary?: { label: string; href: string };
 }
 
-export function PageHero({
-  breadcrumbs,
-  eyebrow,
-  titlePlain,
-  titleItalic,
-  intro,
-  ctaLabel,
-  ctaHref,
-  secondaryLabel,
-  secondaryHref,
-}: PageHeroProps) {
-  const fullTitle = titleItalic ? `${titlePlain} ${titleItalic}` : titlePlain;
-
+export function PageHero({ breadcrumbs, title, intro, photo, cta, secondary }: PageHeroProps) {
   return (
-    <section className="border-b border-[#DDD9D0] bg-[#F5F3EE] py-12 sm:py-16 lg:py-20">
+    <section className="bg-[#F5F3EE] py-10 sm:py-14">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
         <Breadcrumbs crumbs={breadcrumbs} />
 
-        <div className="reveal">
-          <p className="type-eyebrow text-[#3D5266]">{eyebrow}</p>
-          <h1 className="mt-3 text-[2.25rem] font-bold leading-[1.15] tracking-[-0.02em] text-[#262924] sm:text-5xl sm:leading-[1.12]">
-            {fullTitle}
-          </h1>
-          <p className="type-lead measure-prose mt-4 text-[#1E211D]">
-            {intro}
-          </p>
+        <div className={photo ? "grid items-center gap-10 lg:grid-cols-2 lg:gap-12" : undefined}>
+          <div>
+            <h1 className="text-[2.25rem] font-bold leading-[1.15] tracking-[-0.02em] text-[#262924] sm:text-5xl sm:leading-[1.12]">
+              {title}
+            </h1>
+            <p className="type-lead measure-prose mt-4 text-[#1E211D]">{intro}</p>
 
-          {(ctaLabel && ctaHref) || (secondaryLabel && secondaryHref) ? (
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              {ctaLabel && ctaHref && (
-                <Link
-                  href={ctaHref}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D4943A] px-6 py-2.5 text-base font-semibold text-[#1E211D] transition-colors duration-150 hover:bg-[#C0822D]"
-                >
-                  <span>{ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {cta && (
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link href={cta.href} className="btn btn-brass">
+                  <span>{cta.label}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </Link>
-              )}
-              {secondaryLabel && secondaryHref && (
-                <Link
-                  href={secondaryHref}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#767D73] bg-[#FFFFFF] px-6 py-2.5 text-base font-medium text-[#262924] transition-colors duration-150 hover:bg-[#EAE6DD]"
-                >
-                  <span>{secondaryLabel}</span>
-                </Link>
-              )}
+                {secondary && (
+                  <Link href={secondary.href} className="btn btn-outline">
+                    {secondary.label}
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+
+          {photo && (
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-[#DDD9D0] bg-[#EAE6DD]">
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                fill
+                priority
+                fetchPriority="high"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
             </div>
-          ) : null}
+          )}
         </div>
       </div>
     </section>
