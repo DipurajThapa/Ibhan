@@ -77,14 +77,16 @@ export class SqliteSubmissionRepository {
       { referenceId, save: saveEnquiry }
     );
 
-    mirrorToWebhook(
-      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
-      { kind: "owner_enquiry", referenceId, receivedAt, payload },
-      () =>
-        db
-          .prepare("UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?")
-          .run(referenceId)
-    );
+    if (result.referenceId === referenceId) {
+      mirrorToWebhook(
+        process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+        { kind: "owner_enquiry", referenceId, receivedAt, payload },
+        () =>
+          db
+            .prepare("UPDATE owner_enquiries SET sheets_synced = 1 WHERE reference_id = ?")
+            .run(referenceId)
+      );
+    }
 
     return result;
   }

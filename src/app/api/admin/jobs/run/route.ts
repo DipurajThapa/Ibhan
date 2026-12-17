@@ -4,6 +4,7 @@ import {
   runRentalLifecycleAutomations,
   scheduleAppointmentReminders,
 } from "@/lib/automation/jobRunner";
+import { processCrmSyncOutbox } from "@/lib/integrations/crmOutbox";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -13,10 +14,12 @@ export async function POST(request: Request) {
   const aptStats = scheduleAppointmentReminders();
   const rentalStats = runRentalLifecycleAutomations();
   const queueStats = await processPendingJobs(25);
+  const crmOutbox = await processCrmSyncOutbox(25);
   return NextResponse.json({
     ok: true,
     ...aptStats,
     ...rentalStats,
     ...queueStats,
+    crmOutbox,
   });
 }

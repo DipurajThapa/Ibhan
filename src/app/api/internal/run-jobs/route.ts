@@ -4,6 +4,7 @@ import {
   scheduleAppointmentReminders,
 } from "@/lib/automation/jobRunner";
 import { requireAdminMutationApi } from "@/lib/auth/session";
+import { processCrmSyncOutbox } from "@/lib/integrations/crmOutbox";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
@@ -25,11 +26,13 @@ export async function POST(request: Request) {
   const scheduled = scheduleAppointmentReminders();
   const lifecycle = runRentalLifecycleAutomations();
   const dispatched = await processPendingJobs(30);
+  const crmOutbox = await processCrmSyncOutbox(25);
 
   return NextResponse.json({
     ok: true,
     ...scheduled,
     ...lifecycle,
     ...dispatched,
+    crmOutbox,
   });
 }

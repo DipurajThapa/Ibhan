@@ -4,6 +4,7 @@ import {
   locationFromPhone,
   NOT_ASKED,
   phoneTail10,
+  sqlPhoneTail10,
 } from "@/lib/api/validation";
 import {
   LEAD_STAGES,
@@ -27,10 +28,12 @@ import { agentsRepository } from "@/lib/repositories/agentsRepository";
 import { getDb, inTransaction } from "@/lib/db/client";
 import { syncFormsFromLead } from "@/lib/crm/statusSync";
 import { addWorkingHoursIso } from "@/lib/crm/workingHours";
+import { enqueueCrmSync } from "@/lib/integrations/crmOutbox";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { mirrorToWebhook } from "@/lib/submissions/webhook";
 
 // Every page promises a reply in 2 working hours, so the score only sorts the queue.
-const REPLY_HOURS = 2;
+const REPLY_HOURS = BUSINESS_RULES.sla.firstResponseWorkingHours;
 const CLOSED_NEXT_ACTION = "Closed — no further action";
 
 function parseJsonRecord(raw: unknown): Record<string, string> {
@@ -118,10 +121,17 @@ export function computeLeadScore(input: LeadCreateInput): {
     if (input.leadType === "property_visit") score += 15;
   }
 
-  score = Math.min(100, Math.max(20, score));
+  score = Math.min(
+    BUSINESS_RULES.scoring.maxScore,
+    Math.max(BUSINESS_RULES.scoring.minScore, score)
+  );
 
   const priority: LeadPriority =
-    score >= 75 ? "high" : score >= 50 ? "medium" : "standard";
+    score >= BUSINESS_RULES.scoring.highPriorityThreshold
+      ? "high"
+      : score >= BUSINESS_RULES.scoring.mediumPriorityThreshold
+        ? "medium"
+        : "standard";
 
   return {
     score,
@@ -320,8 +330,17 @@ export function captureAndAutomateLead(
     ownerLocation: enquiry.ownerLocation || locationFromPhone(enquiry.phone),
   };
   const { result, mirror } = inTransaction(() => {
-    source?.save();
-    const saved = saveLead(input, source?.referenceId ?? generateReferenceId("IBH-LD"));
+    // When source has its own referenceId (owner_enquiries / callback_requests), defer save()
+    // until after duplicate check so merged duplicates never create orphaned legacy rows.
+    const deferSourceSave = Boolean(source?.referenceId);
+    if (!deferSourceSave) {
+      source?.save();
+    }
+    const saved = saveLead(
+      input,
+      source?.referenceId ?? generateReferenceId("IBH-LD"),
+      deferSourceSave ? source?.save : undefined
+    );
     source?.link?.(saved.result.referenceId);
     return saved;
   });
@@ -331,7 +350,8 @@ export function captureAndAutomateLead(
 
 function saveLead(
   input: LeadCreateInput,
-  referenceId: string
+  referenceId: string,
+  onNonDuplicateSave?: () => void
 ): { result: LeadWorkflowResult; mirror: () => void } {
   const db = getDb();
   const now = new Date();
@@ -355,14 +375,16 @@ function saveLead(
   const cleanEmail = (input.email || "").trim().toLowerCase();
   const phoneTail = phoneTail10(cleanPhone);
 
-  // Duplicate submission prevention (5-minute window for identical phone + type + locality + page)
-  const fiveMinutesAgoIso = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
+  // Duplicate submission prevention (configurable window for identical phone + type + locality + page)
+  const fiveMinutesAgoIso = new Date(
+    now.getTime() - BUSINESS_RULES.scoring.dedupWindowMinutes * 60 * 1000
+  ).toISOString();
   const recentDuplicate = phoneTail
     ? (db
         .prepare(
           `SELECT id, reference_id, notes, metadata_json, assigned_coordinator, lead_score, priority, next_follow_up_at, created_at
            FROM crm_leads
-           WHERE SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?
+           WHERE ${sqlPhoneTail10("phone")} = ?
              AND lead_type = ?
              AND LOWER(TRIM(locality)) = LOWER(TRIM(?))
              AND source_page = ?
@@ -429,12 +451,15 @@ function saveLead(
     };
   }
 
+  // Confirmed non-duplicate: persist legacy enquiry/callback row in same transaction
+  onNonDuplicateSave?.();
+
   const existingPrior = db
     .prepare(
       `SELECT reference_id, phone, email
        FROM crm_leads
        WHERE (? != '' AND LOWER(TRIM(email)) = ?)
-          OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
+          OR (? != '' AND ${sqlPhoneTail10("phone")} = ?)
        ORDER BY id DESC
        LIMIT 1`
     )
@@ -585,9 +610,9 @@ function saveLead(
         reference_id, lead_type, persona, source_page, full_name, phone, email,
         locality, property_type, configuration, owner_location, urgency,
         metadata_json, notes, whatsapp_consent, lead_score, priority, stage,
-        assigned_coordinator, assigned_agent_id, contact_id, next_action, next_follow_up_at, staff_notes,
+        assigned_coordinator, assigned_agent_id, contact_id, next_action, next_follow_up_at, sla_due_at, staff_notes,
         webhook_synced, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, '', 0, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, '', 0, ?, ?)
     `
     )
     .run(
@@ -613,11 +638,38 @@ function saveLead(
       contactId,
       nextAction,
       nextFollowUpAt,
+      nextFollowUpAt,
       nowIso,
       nowIso
     );
 
   const leadId = Number(info.lastInsertRowid);
+
+  // Atomically enqueue durable Frappe CRM sync inside the same SQLite transaction
+  enqueueCrmSync({
+    idempotencyKey: `lead-create:${referenceId}`,
+    entityType: "crm_lead",
+    entityRef: referenceId,
+    operation: "upsert",
+    payload: {
+      referenceId,
+      leadType: input.leadType,
+      persona,
+      sourcePage: input.sourcePage.trim() || "website",
+      fullName: input.fullName.trim(),
+      phone: cleanPhone,
+      email: cleanEmail,
+      locality: input.locality.trim(),
+      leadScore: score,
+      priority,
+      whatsappConsent: Boolean(input.whatsappConsent),
+      doNotContact: false,
+      slaDueAt: nextFollowUpAt,
+      utmSource,
+      utmCampaign,
+      assignedCoordinator: coordinator,
+    },
+  });
 
   // Sync Stage 03/04 rental pipeline state & listing link automatically
   if (input.leadType === "rental_enquiry" || input.leadType === "property_visit") {
@@ -904,6 +956,29 @@ export const crmWorkflowRepo = {
       db.prepare(
         "UPDATE crm_follow_up_tasks SET status = 'skipped' WHERE lead_id = ? AND status = 'pending'"
       ).run(id);
+      db.prepare(
+        `UPDATE automation_jobs SET status = 'cancelled', updated_at = ?
+         WHERE entity_id = ? AND status IN ('pending', 'retrying')`
+      ).run(nowIso, existing.referenceId);
+    }
+
+    if (nextStage !== existing.stage || nextCoord !== existing.assignedCoordinator) {
+      const agentUser = db
+        .prepare("SELECT email FROM users WHERE LOWER(full_name) = LOWER(?) AND active = 1 LIMIT 1")
+        .get(nextCoord) as { email?: string } | undefined;
+      enqueueCrmSync({
+        idempotencyKey: `lead-update:${existing.referenceId}:${nextStage}:${now.getTime()}`,
+        entityType: "crm_lead",
+        entityRef: existing.referenceId,
+        operation: "update",
+        payload: {
+          referenceId: existing.referenceId,
+          partialUpdate: true,
+          stage: nextStage,
+          assignedCoordinator: nextCoord,
+          ...(agentUser?.email ? { assignedCoordinatorEmail: agentUser.email } : {}),
+        },
+      });
     }
 
     const insertActivity = db.prepare(
@@ -1028,6 +1103,28 @@ export const crmWorkflowRepo = {
     db.prepare(
       "UPDATE crm_follow_up_tasks SET status = ?, completed_at = ? WHERE id = ?"
     ).run(status, completedAt, taskId);
+
+    if (BUSINESS_RULES.automation.recomputeNextActionOnTaskComplete) {
+      const nextTask = db
+        .prepare(
+          `SELECT title, due_at FROM crm_follow_up_tasks
+           WHERE lead_id = ? AND status = 'pending'
+           ORDER BY due_at ASC, id ASC LIMIT 1`
+        )
+        .get(Number(existing.lead_id)) as { title?: string; due_at?: string } | undefined;
+
+      db.prepare(
+        `UPDATE crm_leads
+         SET next_action = ?, next_follow_up_at = CASE WHEN ? != '' THEN ? ELSE next_follow_up_at END, updated_at = ?
+         WHERE id = ? AND stage NOT IN ('won', 'lost')`
+      ).run(
+        nextTask?.title || "All scheduled tasks completed — awaiting next milestone",
+        nextTask?.due_at || "",
+        nextTask?.due_at || "",
+        nowIso,
+        Number(existing.lead_id)
+      );
+    }
 
     db.prepare(
       `

@@ -5,6 +5,7 @@ import { fetchOrExplain } from "@/lib/api/postJson";
 import { NOT_ASKED } from "@/lib/api/validation";
 import { formatIndiaDate } from "@/lib/formatDate";
 import { LeadPipelineTab } from "@/components/admin/LeadPipelineTab";
+import { OmnichannelIntegrationsPanel } from "@/components/admin/OmnichannelIntegrationsPanel";
 import { RentalsAndBookingsTab } from "@/components/admin/RentalsAndBookingsTab";
 import { ResidentAccountRow } from "@/components/admin/ResidentAccountRow";
 import type { FunnelAnalyticsSummary } from "@/lib/analytics/funnelAnalytics";
@@ -1631,11 +1632,14 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
             </div>
           )}
           {activeTab === "operations" && (
-            <RentalsAndBookingsTab
-              analytics={analytics}
-              securityEvents={securityEvents}
-              webhookDeliveries={webhookDeliveries}
-            />
+            <>
+              <RentalsAndBookingsTab
+                analytics={analytics}
+                securityEvents={securityEvents}
+                webhookDeliveries={webhookDeliveries}
+              />
+              <OmnichannelIntegrationsPanel />
+            </>
           )}
         </>
       )}

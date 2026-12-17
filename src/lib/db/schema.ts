@@ -583,6 +583,116 @@ export function applySchema(db: SqliteDatabase): void {
       ON crm_contacts (phone_tail);
     CREATE INDEX IF NOT EXISTS idx_crm_contacts_email
       ON crm_contacts (email);
+
+    CREATE TABLE IF NOT EXISTS crm_sync_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      entity_type TEXT NOT NULL,
+      entity_ref TEXT NOT NULL,
+      operation TEXT NOT NULL DEFAULT 'upsert',
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      next_retry_at TEXT NOT NULL,
+      last_error TEXT NOT NULL DEFAULT '',
+      remote_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_crm_sync_outbox_status_retry
+      ON crm_sync_outbox (status, next_retry_at ASC);
+
+    CREATE TABLE IF NOT EXISTS inbound_webhook_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL,
+      event_id TEXT NOT NULL UNIQUE,
+      event_type TEXT NOT NULL DEFAULT '',
+      payload_hash TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'processed',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+      id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL DEFAULT 'web',
+      visitor_name TEXT NOT NULL DEFAULT '',
+      visitor_phone TEXT NOT NULL DEFAULT '',
+      visitor_email TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL DEFAULT 'en',
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      handoff_requested INTEGER NOT NULL DEFAULT 0,
+      handoff_reason TEXT NOT NULL DEFAULT '',
+      ai_paused_until TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_chat_sessions_phone
+      ON ai_chat_sessions (visitor_phone, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS ai_chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL REFERENCES ai_chat_sessions(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      tool_calls_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_chat_messages_session
+      ON ai_chat_messages (session_id, id ASC);
+
+    CREATE TABLE IF NOT EXISTS vendors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      trade TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      corridors TEXT NOT NULL DEFAULT 'Joka',
+      verified INTEGER NOT NULL DEFAULT 1,
+      active INTEGER NOT NULL DEFAULT 1,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS property_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      tenancy_id INTEGER REFERENCES tenancies(id) ON DELETE SET NULL,
+      category TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      masked_id_ref TEXT NOT NULL DEFAULT '',
+      storage_key TEXT NOT NULL UNIQUE,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      uploaded_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_property_documents_property
+      ON property_documents (property_id, category, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS whatsapp_opt_outs (
+      phone_tail TEXT PRIMARY KEY,
+      opted_out_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS erased_recipients (
+      email_hash TEXT PRIMARY KEY,
+      erased_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS account_activation_tokens (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_activation_tokens_user
+      ON account_activation_tokens (user_id);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -630,6 +740,12 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "owner_approvals", "paid_amount_inr", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "owner_approvals", "completion_notes", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "crm_leads", "contact_id", "INTEGER");
+  ensureColumn(db, "crm_leads", "frappe_lead_id", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "frappe_deal_id", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "frappe_synced_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "sla_due_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "ai_paused_until", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "crm_leads", "do_not_contact", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
 

@@ -1,22 +1,24 @@
+import { createHash } from "node:crypto";
 import { releaseUnusedHold } from "@/lib/repositories/listingAvailability";
 import { SITE_CONFIG } from "@/config/site";
+import { kolkataTodayStr } from "@/lib/api/validation";
 import { getDb } from "@/lib/db/client";
 import {
   buildAppointmentReminderEmail,
   sendTransactionalEmail,
 } from "@/lib/notifications/email";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
 const MAX_ATTEMPTS = 3;
 
-/** Configurable follow-up timing defaults (hours), overridable via environment variables. */
+/** Configurable follow-up timing defaults (hours), sourced from centralized BUSINESS_RULES. */
 export const FOLLOW_UP_DEFAULTS = {
-  unattendedLeadReminderHours: Number(process.env.FOLLOWUP_UNATTENDED_HOURS || 2),
-  unattendedLeadEscalationHours: Number(process.env.FOLLOWUP_ESCALATION_HOURS || 24),
-  pendingApprovalReminderHours: Number(process.env.FOLLOWUP_APPROVAL_HOURS || 24),
-  pendingAgreementReminderHours: Number(process.env.FOLLOWUP_AGREEMENT_HOURS || 48),
-  /** Never send more than 2 unanswered automated follow-ups when a customer does not respond. */
-  maxUnansweredFollowUps: Number(process.env.FOLLOWUP_MAX_UNANSWERED || 2),
+  unattendedLeadReminderHours: BUSINESS_RULES.sla.unattendedLeadReminderHours,
+  unattendedLeadEscalationHours: BUSINESS_RULES.sla.unattendedLeadEscalationHours,
+  pendingApprovalReminderHours: BUSINESS_RULES.sla.pendingApprovalReminderHours,
+  pendingAgreementReminderHours: BUSINESS_RULES.sla.pendingAgreementReminderHours,
+  maxUnansweredFollowUps: BUSINESS_RULES.sla.maxUnansweredFollowUps,
 } as const;
 
 const FOLLOW_UP_EVENT_TYPES = new Set([
@@ -102,21 +104,24 @@ export function scheduleAppointmentReminders(): {
 } {
   const db = getDb();
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = kolkataTodayStr(now);
   const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+  const tomorrowStr = kolkataTodayStr(tomorrow);
 
   let remindersQueued = 0;
   let missedFlagged = 0;
 
-  // Upcoming appointments today or tomorrow
+  // Upcoming appointments today or tomorrow (exclude erased or do-not-contact leads)
   const upcoming = db
     .prepare(
-      `SELECT id, reference_id, full_name, email, locality, scheduled_date, time_slot, manage_token
-       FROM appointments
-       WHERE status IN ('scheduled', 'confirmed')
-         AND scheduled_date IN (?, ?)
-         AND email != ''`
+      `SELECT a.id, a.reference_id, a.full_name, a.email, a.locality, a.scheduled_date, a.time_slot, a.manage_token
+       FROM appointments a
+       LEFT JOIN crm_leads l ON l.id = a.lead_id
+       WHERE a.status IN ('scheduled', 'confirmed')
+         AND a.scheduled_date IN (?, ?)
+         AND a.email != ''
+         AND a.email NOT LIKE '[erased%'
+         AND COALESCE(l.do_not_contact, 0) = 0`
     )
     .all(todayStr, tomorrowStr);
 
@@ -277,16 +282,19 @@ export function runRentalLifecycleAutomations(): {
     expiredReservationsReleased++;
   }
 
-  // 2. Unattended leads escalation (new leads older than configured escalation hours)
+  // 2. Unattended leads escalation (skip when delegated to Frappe CRM to prevent duplicate alerts)
+  const crmDelegated = process.env.CRM_AUTOMATION_DELEGATED?.trim().toLowerCase() === "true";
   const escCutoff = new Date(
     now.getTime() - FOLLOW_UP_DEFAULTS.unattendedLeadEscalationHours * 60 * 60 * 1000
   ).toISOString();
-  const unattended = db
-    .prepare(
-      `SELECT id, reference_id, full_name, locality FROM crm_leads
-       WHERE stage = 'new' AND created_at <= ?`
-    )
-    .all(escCutoff);
+  const unattended = crmDelegated
+    ? []
+    : db
+        .prepare(
+          `SELECT id, reference_id, full_name, locality FROM crm_leads
+           WHERE stage = 'new' AND do_not_contact = 0 AND created_at <= ?`
+        )
+        .all(escCutoff);
   for (const lead of unattended) {
     const ref = String(lead.reference_id);
     const queued = enqueueAutomationJob({
@@ -315,15 +323,20 @@ export function runRentalLifecycleAutomations(): {
     }
   }
 
-  // 3. Pending agreement reminders (issued > 48h ago and still unsigned)
+  // 3. Pending agreement reminders (issued > 48h ago and still unsigned, excluding erased/DNC contacts)
   const agrCutoff = new Date(
     now.getTime() - FOLLOW_UP_DEFAULTS.pendingAgreementReminderHours * 60 * 60 * 1000
   ).toISOString();
   const pendingAgreements = db
     .prepare(
-      `SELECT reference_id, customer_name, customer_email, sign_token
-       FROM agreements
-       WHERE status = 'issued' AND created_at <= ? AND customer_email != ''`
+      `SELECT a.reference_id, a.customer_name, a.customer_email, a.sign_token
+       FROM agreements a
+       LEFT JOIN crm_leads l ON l.id = a.lead_id
+       WHERE a.status = 'issued'
+         AND a.created_at <= ?
+         AND a.customer_email != ''
+         AND a.customer_email NOT LIKE '[erased%'
+         AND COALESCE(l.do_not_contact, 0) = 0`
     )
     .all(agrCutoff);
   for (const agr of pendingAgreements) {
@@ -402,6 +415,37 @@ export async function processPendingJobs(limit = 20): Promise<{
     }
 
     if (channel === "email" && recipient) {
+      // Final DPDP & opt-out guard before dispatching any email
+      const cleanRecipient = recipient.trim().toLowerCase();
+      const recipientHash = cleanRecipient
+        ? createHash("sha256").update(cleanRecipient, "utf8").digest("hex")
+        : "";
+      const dncMatch =
+        cleanRecipient.startsWith("[erased") ||
+        Boolean(
+          recipientHash &&
+            db
+              .prepare("SELECT 1 FROM erased_recipients WHERE email_hash = ? LIMIT 1")
+              .get(recipientHash)
+        ) ||
+        Boolean(
+          db
+            .prepare(
+              `SELECT 1 FROM crm_leads
+               WHERE (LOWER(TRIM(email)) = ? OR reference_id = ?)
+                 AND do_not_contact = 1
+               LIMIT 1`
+            )
+            .get(cleanRecipient, entityId)
+        );
+      if (dncMatch) {
+        db.prepare(
+          "UPDATE automation_jobs SET status = 'cancelled', last_error = 'Suppressed by DPDP erasure / do_not_contact', updated_at = ? WHERE id = ?"
+        ).run(new Date().toISOString(), id);
+        completed++;
+        continue;
+      }
+
       const result = await sendTransactionalEmail({
         to: recipient,
         subject: payload.subject || `Update from ${SITE_CONFIG.brandName}`,
@@ -436,9 +480,20 @@ export async function processPendingJobs(limit = 20): Promise<{
         completed++;
       } else {
         const nextStatus = attempts >= MAX_ATTEMPTS ? "failed" : "retrying";
+        const nextScheduledFor =
+          nextStatus === "retrying"
+            ? new Date(Date.now() + attempts * 5 * 60_000).toISOString()
+            : new Date().toISOString();
         db.prepare(
-          "UPDATE automation_jobs SET attempts = ?, status = ?, last_error = ?, updated_at = ? WHERE id = ?"
-        ).run(attempts, nextStatus, (result.error || "Send failed").slice(0, 400), new Date().toISOString(), id);
+          "UPDATE automation_jobs SET attempts = ?, status = ?, scheduled_for = ?, last_error = ?, updated_at = ? WHERE id = ?"
+        ).run(
+          attempts,
+          nextStatus,
+          nextScheduledFor,
+          (result.error || "Send failed").slice(0, 400),
+          new Date().toISOString(),
+          id
+        );
         if (nextStatus === "failed") {
           recordSecurityEvent({
             eventType: "webhook_failed",

@@ -1,7 +1,9 @@
 import { releaseUnusedHold } from "@/lib/repositories/listingAvailability";
 import { SITE_CONFIG } from "@/config/site";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
+import { syncFormsFromLead } from "@/lib/crm/statusSync";
 import { getDb, inTransaction } from "@/lib/db/client";
+import { enqueueCrmSync } from "@/lib/integrations/crmOutbox";
 import { rentalApplicationsRepository } from "@/lib/repositories/rentalApplicationsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
@@ -551,6 +553,25 @@ export const rentalWorkflowRepository = {
       "UPDATE crm_leads SET stage = 'won', rental_stage = 'closed_won', next_action = 'Complete property handover', updated_at = ? WHERE id = ?"
     ).run(nowIso, input.leadId);
 
+    const winningLeadRow = db
+      .prepare("SELECT reference_id FROM crm_leads WHERE id = ? LIMIT 1")
+      .get(input.leadId) as { reference_id?: string } | undefined;
+    const winningLeadRef = String(winningLeadRow?.reference_id || "");
+    if (winningLeadRef) {
+      syncFormsFromLead(winningLeadRef, { stage: "won" }, nowIso);
+      enqueueCrmSync({
+        idempotencyKey: `lead-won-rental:${winningLeadRef}`,
+        entityType: "crm_lead",
+        entityRef: winningLeadRef,
+        operation: "update",
+        payload: {
+          referenceId: winningLeadRef,
+          partialUpdate: true,
+          stage: "won",
+        },
+      });
+    }
+
     db.prepare(
       "UPDATE crm_follow_up_tasks SET status = 'skipped' WHERE lead_id = ? AND status = 'pending'"
     ).run(input.leadId);
@@ -729,7 +750,7 @@ export const rentalWorkflowRepository = {
     }
     const db = getDb();
     const lead = db
-      .prepare("SELECT id, stage, whatsapp_consent FROM crm_leads WHERE id = ? LIMIT 1")
+      .prepare("SELECT id, reference_id, stage, whatsapp_consent FROM crm_leads WHERE id = ? LIMIT 1")
       .get(input.leadId);
     if (!lead) return { ok: false, error: "Lead not found." };
 
@@ -737,6 +758,7 @@ export const rentalWorkflowRepository = {
     if (lead.stage === "won") return { ok: false, error: "A won lead cannot be marked lost." };
     const canNurture = Boolean(input.retainForNurturing && Number(lead.whatsapp_consent) === 1);
     const nextRentalStage: RentalPipelineStage = canNurture ? "nurturing" : "closed_lost";
+    const leadRef = String(lead.reference_id || "");
 
     const counts = inTransaction(() => {
       db.prepare(
@@ -744,6 +766,22 @@ export const rentalWorkflowRepository = {
          SET stage = 'lost', rental_stage = ?, lost_reason = ?, next_action = 'Closed', updated_at = ?
          WHERE id = ?`
       ).run(nextRentalStage, input.reason, nowIso, input.leadId);
+
+      if (leadRef) {
+        syncFormsFromLead(leadRef, { stage: "lost" }, nowIso);
+        enqueueCrmSync({
+          idempotencyKey: `lead-lost:${leadRef}:${Date.now()}`,
+          entityType: "crm_lead",
+          entityRef: leadRef,
+          operation: "update",
+          payload: {
+            referenceId: leadRef,
+            partialUpdate: true,
+            stage: "lost",
+            lostReason: input.reason,
+          },
+        });
+      }
 
       const taskInfo = db
         .prepare(

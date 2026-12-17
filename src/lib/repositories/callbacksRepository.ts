@@ -51,16 +51,18 @@ export const callbacksRepository = {
       { referenceId, save: saveCallback }
     );
 
-    mirrorToWebhook(
-      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
-      { kind: "callback_request", referenceId, receivedAt, payload },
-      () =>
-        db
-          .prepare(
-            "UPDATE callback_requests SET sheets_synced = 1 WHERE reference_id = ?"
-          )
-          .run(referenceId)
-    );
+    if (result.referenceId === referenceId) {
+      mirrorToWebhook(
+        process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL,
+        { kind: "callback_request", referenceId, receivedAt, payload },
+        () =>
+          db
+            .prepare(
+              "UPDATE callback_requests SET sheets_synced = 1 WHERE reference_id = ?"
+            )
+            .run(referenceId)
+      );
+    }
 
     return result;
   },

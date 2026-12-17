@@ -1,11 +1,13 @@
 import { releaseUnusedHold } from "./listingAvailability";
 import { randomBytes } from "node:crypto";
 import { SITE_CONFIG } from "@/config/site";
-import { generateReferenceId, normalizePhone } from "@/lib/api/validation";
+import { generateReferenceId, normalizePhone, sqlPhoneTail10 } from "@/lib/api/validation";
+import { createActivationToken } from "@/lib/auth/activation";
 import { hashPassword } from "@/lib/auth/password";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
 import { getDb, inTransaction } from "@/lib/db/client";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
 export interface RentalApplicationRecord {
@@ -85,20 +87,20 @@ export const rentalApplicationsRepository = {
     const phoneDigits = cleanPhone.replace(/\D/g, "");
     const phoneTail = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
 
-    // Duplicate application prevention: block duplicate active application for same flat & applicant
-    const duplicateApp = db
-      .prepare(
-        `SELECT reference_id
-         FROM rental_applications
-         WHERE listing_id = ?
-           AND status IN ('submitted', 'owner_approved')
-           AND (
-             (? != '' AND LOWER(TRIM(applicant_email)) = ?)
-             OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(applicant_phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
-           )
-         ORDER BY id DESC LIMIT 1`
-      )
-      .get(Number(listing.id), cleanEmail, cleanEmail, phoneTail, phoneTail) as
+     // Duplicate application prevention: block duplicate active application for same flat & applicant
+     const duplicateApp = db
+       .prepare(
+         `SELECT reference_id
+          FROM rental_applications
+          WHERE listing_id = ?
+            AND status IN ('submitted', 'owner_approved')
+            AND (
+              (? != '' AND LOWER(TRIM(applicant_email)) = ?)
+              OR (? != '' AND ${sqlPhoneTail10("applicant_phone")} = ?)
+            )
+          ORDER BY id DESC LIMIT 1`
+       )
+       .get(Number(listing.id), cleanEmail, cleanEmail, phoneTail, phoneTail) as
       | { reference_id?: string }
       | undefined;
     if (duplicateApp?.reference_id) {
@@ -465,6 +467,27 @@ export const rentalApplicationsRepository = {
           nowIso
         );
       tenantUserId = Number(uInfo.lastInsertRowid);
+      if (BUSINESS_RULES.automation.sendAccountActivationEmail && !email.endsWith("@ibhan.local")) {
+        const { token } = createActivationToken(tenantUserId);
+        const activateUrl = `${SITE_CONFIG.siteUrl}/activate/${encodeURIComponent(token)}`;
+        enqueueAutomationJob({
+          idempotencyKey: `tenant-activate:${tenantUserId}:${existing.referenceId}`,
+          eventType: "account_activation",
+          entityId: existing.referenceId,
+          channel: "email",
+          recipient: email,
+          payload: {
+            subject: `Activate your Ibhan Resident Support Portal`,
+            text: [
+              `Hello ${existing.applicantName},`,
+              `Welcome to ${String(listing.title)} (${String(listing.locality)}).`,
+              `Set your own secure password for the Resident Support Portal (valid for 7 days): ${activateUrl}`,
+              `Warm regards,`,
+              SITE_CONFIG.brandName,
+            ].join("\n"),
+          },
+        });
+      }
     }
 
     let propertyId = existing.propertyId || (listing.property_id ? Number(listing.property_id) : 0);

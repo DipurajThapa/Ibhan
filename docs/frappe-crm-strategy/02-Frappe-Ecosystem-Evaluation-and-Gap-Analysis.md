@@ -1,0 +1,62 @@
+# 02 — Frappe Ecosystem Evaluation, Gap Analysis & UX Consistency
+
+**Reference Repositories:** `https://github.com/frappe/crm`, `https://github.com/frappe`, `https://docs.frappe.io/`  
+**Evaluation Principle:** Recommend a Frappe product only where it solves a verified business gap better and more economically than extending Ibhan PM.
+
+---
+
+## 1. Frappe Ecosystem Suitability & Compatibility Matrix
+
+| Product | Primary Business Problem Solved | License | Tech / Hosting Footprint | Overlap with Ibhan PM | Compatibility & Integration Effort | Classification | Rationale |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Frappe Framework** (`frappe/frappe`) | Metadata-driven Python/JS web framework providing DocTypes, REST API (`/api/resource`), Webhooks, RBAC, and background workers. | **MIT** | Python, MariaDB/Postgres, Redis, Node (shared bench) | Overlaps with Next.js backend if used as primary app server. | **High (as runtime only)** — required foundation for Frappe CRM. | **Adopt Now** *(strictly as Frappe CRM runtime)* | Required dependency for Frappe CRM. Do **not** migrate Ibhan's Next.js app or portals onto Frappe Framework. |
+| **Frappe CRM** (`frappe/crm`) | Modern B2C/B2B sales CRM: Kanban & List views, `CRM Lead` & `CRM Deal` pipelines, two-way Email, Exotel/Twilio telephony, Meta/WhatsApp integration (`frappe_whatsapp`), Notes, Tasks, Call Logs, and no-code custom fields. | **AGPL-3.0** | Vue 3 (Frappe UI) + Frappe Framework; 2 vCPU / 4 GB RAM min production (or Frappe Cloud) | **Medium-High** with `crm_leads`, `crm_contacts`, `crm_follow_up_tasks`, `crm_lead_activities`. | **Medium** — clean REST API + outbound HMAC webhooks; requires outbox sync & field mapping. | **Adopt Now (Conditional)** *(after Phase 0 pilot gates & volume trigger)* | Solves Ibhan's biggest real-world sales gaps (two-way WhatsApp/Email inbox, Exotel/Twilio call logs, Kanban deal management, no-code pipeline tuning) without writing thousands of lines of custom Next.js code. |
+| **`frappe_whatsapp`** *(official/ecosystem Meta Cloud API app)* | Native two-way WhatsApp Business Cloud API messaging, template sync, and media logs directly inside `CRM Lead` / `CRM Deal` timelines. | **MIT** | Installs onto same Frappe Bench; requires Meta Business verification & Cloud API production webhooks. | **Low** — Ibhan currently only generates outbound `wa.me` links. | **Medium** — requires strict consent gating (`whatsapp_consent = 1`) and Meta template approval. | **Adopt with Frappe CRM** *(Phase 6)* | In Kolkata/Indian property management and NRI servicing, WhatsApp is the primary communication channel. Capturing threads inside CRM removes coordinator WhatsApp silos. |
+| **Frappe Helpdesk** (`frappe/helpdesk`) | Dedicated ticket management, email-to-ticket, customer support portal, agent queues, and pauseable SLA timers. | **AGPL-3.0** | Installs on Frappe Bench; Vue 3 UI. | **High** with `tenant_requests`, `/tenant-support`, `owner_approvals`. | **Low-Medium** — Ibhan's repair tickets are tightly coupled to `properties`, `tenancies`, and `owner_approvals` (repair quotes). | **Consider Later** | Replacing `/tenant-support` now would break tight property/tenancy/owner-approval linkage and force tenants into a second login. Revisit only if active managed units exceed ~100+ and ticket volume demands dedicated support queues. |
+| **Frappe Insights** (`frappe/insights`) | Open-source BI & SQL/visual dashboarding across MariaDB, Postgres, SQLite/CSV, and Frappe DocTypes. | **AGPL-3.0** | Heavy RAM footprint (adds 2–4 GB RAM on bench or separate container). | **Low-Medium** with `/admin` overview KPIs and `funnel_events`. | **Medium** — can query Frappe CRM directly; reading Ibhan SQLite requires periodic extract or Postgres migration. | **Consider Later** | Premature before live transaction volume exists. Native Frappe CRM dashboards + Ibhan Admin KPIs suffice for the first 12–18 months. |
+| **ERPNext** (`frappe/erpnext`) | Full ERP: double-entry accounting, Indian GST invoicing, accounts receivable/payable, vendor bills, bank reconciliation, HR/payroll. | **GPL-3.0** | Heavy bench footprint (4–8 GB RAM recommended for smooth production). | **Low** on accounting; **High** if legacy ERPNext CRM/Website modules are enabled. | **High** — significant chart-of-accounts, GST, and owner trust-accounting design required. | **Consider Later** *(Scale Stage: 50+ managed properties)* | Solves a real future gap (reconciled accounting, GST invoicing, vendor bills, owner statements), but deploying ERPNext pre-launch adds massive operational overhead. |
+| **Frappe Drive** (`frappe/drive`) | Self-hosted Google Drive alternative for team file sharing and folder management. | **AGPL-3.0** | Requires significant block/object storage and bench resources. | **Low** — Ibhan stores repair photos locally and needs encrypted object storage (S3/R2). | **Low** — no direct property/tenancy RBAC integration. | **Not Required** | Ibhan needs private, encrypted object storage (Cloudflare R2 / AWS S3) with signed URLs for agreements, KYC, and inspection photos—not a general-purpose cloud drive UI. |
+| **Frappe Builder** (`frappe/builder`) | Visual drag-and-drop website builder for marketing pages on Frappe. | **AGPL-3.0** | Runs on Frappe Bench. | **100% overlap** with Ibhan's Next.js 16.5.1 website & Blog CMS. | **Destructive** — would discard SEO/AEO/GEO work, SSR/ISR, CSP headers, and rental marketplace. | **Not Required** | Ibhan's Next.js storefront is already fast (~155 KB JS), SEO-engineered, and tightly integrated with verified rental listings and portals. Replacing it would be a severe regression. |
+
+---
+
+## 2. Functional Gap & Duplication Analysis
+
+| Capability | Ibhan PM (Current State) | Frappe CRM (Native) | Gap / Duplication Assessment | Recommended Owner |
+| --- | --- | --- | --- | --- |
+| **Public Website, SEO, Blog & Verified Rental Listings** | **Strong** (`next.config.ts`, `blog_posts`, `rental_listings`, `redactPublicText`). | None (requires Frappe Builder). | No overlap. Keep 100% in Ibhan PM. | **Ibhan PM** |
+| **Web Lead Capture & Durable Submission Storage** | **Strong** (`POST /api/leads`, `/api/enquiries`, `/api/callbacks`, SQLite `inTransaction()`). | Web forms exist, but lack Ibhan's multi-step UX, corridor scoring, and instant listing match. | Keep intake in Ibhan PM; push asynchronously to Frappe CRM via durable outbox. | **Ibhan PM** (intake) → **Frappe CRM** (sync) |
+| **Lead Scoring & Local Corridor Routing** | **Strong** (`computeLeadScore`, `agent_routing_rules`, Joka corridor weights). | Basic auto-rotate & workload assignment; complex geo/persona scoring needs Server Scripts. | **Avoid duplicating rules.** Compute initial score & routing in Ibhan PM and pass as custom fields to Frappe CRM. | **Ibhan PM** (initial) + **Frappe CRM** (manual reassignment) |
+| **Sales Pipeline Views (Kanban, Saved Filters, Deal Stages)** | **Basic** (tabular Admin Console; `AdminConsoleClient.tsx` is 1,644 lines). | **Strong** (native Kanban boards, customizable columns, saved views, quick-edit sidebars). | High-value upgrade for sales coordinators once volume grows. | **Frappe CRM** |
+| **Two-Way Email & WhatsApp Conversation History** | **Missing** (one-way Resend email; static `wa.me` links). | **Strong** (native IMAP/SMTP email sync + `frappe_whatsapp` Meta Cloud API timeline). | **Primary business justification** for adopting Frappe CRM. | **Frappe CRM** |
+| **Telephony (Click-to-Call, Call Logs, Recordings)** | **Missing**. | **Strong** (native Exotel & Twilio integration via `CRM Call Log`). | **High value** for Indian/NRI phone qualification. | **Frappe CRM** |
+| **Appointment Slot Booking & Self-Service Reschedule** | **Strong** (`appointments`, `STANDARD_TIME_SLOTS`, `/appointments/manage`). | No public slot-availability booking UI natively. | Keep booking & slot locking in Ibhan PM; mirror scheduled visits as `CRM Task` / Activity in Frappe CRM. | **Ibhan PM** |
+| **Rental Applications, Offers, Holds & Deal Closure** | **Strong** (`rental_applications`, `rental_offers`, `property_reservations`, `closeRentalDeal`). | None natively (generic `CRM Deal` only). | Keep rental inventory, holds, and atomic closure in Ibhan PM; sync deal stage to/from Frappe `CRM Deal`. | **Ibhan PM** (inventory/closure) ↔ **Frappe CRM** (deal stage) |
+| **Digital Agreements & UPI Payment Verification** | **Strong** (`agreements` with SHA-256 hash, `payments` with UTR verification). | None natively. | Keep 100% in Ibhan PM; push milestone status ("Agreement Signed", "Fee Verified") to Frappe `CRM Deal`. | **Ibhan PM** |
+| **Property Operations, Owner Portal & Tenant Support** | **Strong** (`properties`, `tenancies`, `inspections`, `owner_approvals`, `tenant_requests`, `/owner`, `/tenant-support`). | None natively. | Keep 100% in Ibhan PM. Never expose Frappe CRM to owners or tenants. | **Ibhan PM** |
+
+---
+
+## 3. Known Limitations of Frappe CRM to Account For
+
+1. **WhatsApp 24-Hour Window & Production Requirement:** `frappe_whatsapp` enforces Meta Cloud API's 24-hour customer service window (requiring pre-approved templates for proactive outreach) and requires Frappe Bench to run in strict production mode for webhook handshakes.
+2. **Sales SLA vs. Support SLA:** Frappe's pauseable SLA engine is deepest in Helpdesk; in Frappe CRM, sales follow-ups rely on `CRM Task` due dates and Assignment Rules rather than full business-hour pause/resume clocks—meaning Ibhan's IST Mon–Sat 2-working-hour SLA logic should remain enforced or mirrored via Frappe Server Scripts/Notifications.
+3. **Assignment Rule Race Conditions on API Inserts:** If Frappe Assignment Rules run simultaneously with external API inserts before custom fields commit, leads can be misrouted. **Mitigation:** Pass `lead_owner` explicitly from Ibhan PM's `agent_routing_rules` on `POST /api/resource/CRM Lead` and disable conflicting Frappe auto-rotate rules on API-sourced leads.
+4. **Upgrade Discipline:** Core modifications to `frappe/crm` break upgrades and trigger AGPL obligations if exposed over a network. All Ibhan customizations must use **Custom Fields**, **Property Setters**, **Client/Server Scripts**, or a small **custom Frappe app** holding fixtures only.
+
+---
+
+## 4. Consistent User Experience (UX) Architecture
+
+To prevent Ibhan from feeling like two disconnected products:
+- **Zero Customer Exposure to Frappe:** Owners, NRIs, prospective tenants, and residents interact **exclusively** with `ibhan.in` (Public site, `/owner`, `/tenant-support`, `/appointments/manage`, `/agreements/sign/[token]`, `/payments/[token]`). Public website performance, Core Web Vitals, SEO, and accessibility remain 100% untouched.
+- **Internal Staff Seamlessness:**
+  - **Branding Alignment:** Apply Ibhan's visual tokens (`#262924` charcoal primary, `#5B7186` slate, `#D4943A` amber, `ibhan_logo_dark.svg` / `ibhan_n_light.svg`) via Frappe CRM Website/Navbar theme settings and custom CSS overrides (no core fork).
+  - **Shared Terminology:** Standardize labels across both apps (e.g., use Ibhan's exact corridor names, `IBH-LD-...` reference IDs, and aligned stage labels: `New Lead`, `Contacted`, `Qualified`, `Inspection / Visit Scheduled`, `Proposal Sent`, `Onboarded / Won`, `Closed / Lost`).
+  - **Contextual Deep-Linking:**
+    - Every `CRM Lead` and `CRM Deal` in Frappe displays a read-only custom link button **"Open in Ibhan Operations"** → `https://ibhan.in/admin?ref=IBH-LD-XXXX` (for issuing agreements, checking holds, or converting to property).
+    - Every lead/deal row in Ibhan `/admin` displays **"Open in Frappe CRM"** → `https://crm.ibhan.in/crm/leads/{frappe_lead_id}` (for WhatsApp/email threads and call logs).
+  - **Authentication & SSO:** For a small team (2–10 staff), **defer full SAML/OIDC SSO** until staff count exceeds ~10. Instead, standardize staff email addresses (`name@ibhan.in`), enforce strong passwords + 2FA in Frappe, and keep role-based dashboards cleanly separated:
+    - **Sales / Leasing Coordinators:** Live primarily in **Frappe CRM** (`crm.ibhan.in`) for calls, WhatsApp, email, and pipeline tracking; jump to Ibhan `/admin` or `/agent` only for operational actions (inspections, agreements, holds).
+    - **Field Agents:** Continue using Ibhan's mobile-first `/agent` workspace for site visits and inspections.
+    - **Operations & Finance Admins:** Use Ibhan `/admin` for inventory, agreements, UPI verification, onboarding, and monthly statements, with CRM status synced automatically.

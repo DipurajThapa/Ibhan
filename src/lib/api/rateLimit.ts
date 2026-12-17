@@ -18,14 +18,23 @@ interface RateLimitResult {
 }
 
 /**
- * Visitors can write anything into this header; only the last entry is added by
- * our own host.
- * ponytail: assumes one proxy in front of the app. Behind a CDN plus a load
- * balancer, count back one more entry or all visitors share a limit.
+ * Visitors can write anything into X-Forwarded-For unless a trusted reverse proxy
+ * overwrites or appends the socket address. Set TRUSTED_PROXY_HOPS=1 (or 2 behind
+ * CDN + LB) in production; when 0 (default direct Node server), XFF is ignored so
+ * callers cannot rotate spoofed headers to bypass rate limits.
  */
 export function clientAddress(request: Request): string {
+  const hops = Math.max(0, Math.floor(Number(process.env.TRUSTED_PROXY_HOPS || 0)));
+  if (hops === 0) return "direct-socket";
   const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",").at(-1)?.trim() || "local";
+  if (!forwarded) return "local";
+  const parts = forwarded
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "local";
+  const idx = Math.max(0, parts.length - hops);
+  return parts[idx] || "local";
 }
 
 export function checkRateLimit(

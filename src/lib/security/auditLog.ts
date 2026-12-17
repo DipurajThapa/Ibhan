@@ -8,7 +8,9 @@ export type SecurityEventType =
   | "csrf_blocked"
   | "upload_rejected"
   | "admin_mutation"
-  | "webhook_failed";
+  | "webhook_failed"
+  | "webhook_signature_invalid"
+  | "crm_sync_dead_letter";
 
 export interface SecurityAuditEntry {
   id: number;

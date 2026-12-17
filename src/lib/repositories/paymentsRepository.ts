@@ -3,6 +3,8 @@ import { SITE_CONFIG } from "@/config/site";
 import { generateReferenceId } from "@/lib/api/validation";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
 import { getDb } from "@/lib/db/client";
+import { onboardingRepository } from "@/lib/repositories/onboardingRepository";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
 export const PAYMENT_PURPOSES = [
@@ -335,6 +337,32 @@ export const paymentsRepository = {
             ].join("\n"),
           },
         });
+      }
+
+      // L1 Autonomous Progression: verifying onboarding_fee with a signed PM agreement
+      // automatically converts the lead into an Owner + Property + Onboarding Checklist.
+      if (
+        BUSINESS_RULES.automation.autoConvertOwnerOnPaymentVerify &&
+        existing.purpose === "onboarding_fee" &&
+        existing.agreementId
+      ) {
+        const agr = db
+          .prepare("SELECT template_type, status FROM agreements WHERE id = ? LIMIT 1")
+          .get(existing.agreementId) as { template_type?: string; status?: string } | undefined;
+        if (agr?.template_type === "property_management" && agr.status === "signed") {
+          const conv = onboardingRepository.convertLeadToOwner({
+            leadId: existing.leadId,
+            adminEmail,
+          });
+          if (!conv.ok) {
+            recordSecurityEvent({
+              eventType: "webhook_failed",
+              actor: adminEmail,
+              target: `auto_convert:lead_${existing.leadId}`,
+              details: `Payment verified (${receiptNumber}), but auto-conversion failed: ${conv.error}`,
+            });
+          }
+        }
       }
     }
 

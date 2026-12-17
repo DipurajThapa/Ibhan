@@ -1,11 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { buildWhatsAppUrl, SITE_CONFIG } from "@/config/site";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
-import { generateReferenceId, normalizePhone, phoneTail10 } from "@/lib/api/validation";
+import {
+  generateReferenceId,
+  kolkataTodayStr,
+  normalizePhone,
+  phoneTail10,
+  sqlPhoneTail10,
+} from "@/lib/api/validation";
 import { getDb, inTransaction } from "@/lib/db/client";
 import { captureAndAutomateLead } from "@/lib/crm/workflowEngine";
+import { enqueueCrmSync } from "@/lib/integrations/crmOutbox";
 import { buildAppointmentConfirmEmail } from "@/lib/notifications/email";
 import { agentsRepository } from "@/lib/repositories/agentsRepository";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 
 export const APPOINTMENT_TYPES = [
   "owner_consultation",
@@ -98,7 +106,7 @@ export function isValidBookingDate(dateStr: string): boolean {
   if (Number.isNaN(parsed.getTime())) return false;
   // Monday (1) to Saturday (6); Sundays (0) are closed
   if (parsed.getUTCDay() === 0) return false;
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = kolkataTodayStr();
   return dateStr >= todayStr;
 }
 
@@ -192,7 +200,7 @@ export const appointmentsRepository = {
         .prepare(
           `SELECT id FROM crm_leads
            WHERE (? != '' AND LOWER(TRIM(email)) = ?)
-              OR (? != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), -10) = ?)
+              OR (? != '' AND ${sqlPhoneTail10("phone")} = ?)
            ORDER BY id DESC LIMIT 1`
         )
         .get(cleanEmail, cleanEmail, tail, tail) as { id?: number } | undefined;
@@ -236,6 +244,16 @@ export const appointmentsRepository = {
       }
 
       let linkedLeadId = existingLeadId;
+      if (linkedLeadId && cleanEmail) {
+        db.prepare(
+          "UPDATE crm_leads SET email = CASE WHEN email = '' THEN ? ELSE email END, updated_at = ? WHERE id = ?"
+        ).run(cleanEmail, nowIso, linkedLeadId);
+        if (tail && tail.length >= 10) {
+          db.prepare(
+            "UPDATE crm_contacts SET email = CASE WHEN email = '' THEN ? ELSE email END, updated_at = ? WHERE phone_tail = ?"
+          ).run(cleanEmail, nowIso, tail);
+        }
+      }
       if (!linkedLeadId) {
         const created = captureAndAutomateLead({
           leadType:
@@ -347,17 +365,27 @@ export const appointmentsRepository = {
         nowIso
       );
 
+      const reminderDueIso = new Date(
+        Math.max(Date.now(), Date.parse(`${cleanDate}T04:00:00.000Z`))
+      ).toISOString();
+
       db.prepare(
         `INSERT INTO crm_follow_up_tasks (lead_id, title, task_type, assigned_to, due_at, status, completed_at, created_at)
          VALUES (?, ?, 'appointment_reminder', 'Joka Operations Desk', ?, 'pending', '', ?)`
       ).run(
         linkedLeadId,
         `Send confirmation & reminder for ${label.toLowerCase()} with ${input.fullName} on ${cleanDate} (${cleanSlot})`,
-        `${cleanDate}T04:00:00.000Z`,
+        reminderDueIso,
         nowIso
       );
 
-      if (input.appointmentType === "site_walkthrough" || input.appointmentType === "property_visit") {
+      const shouldAdvanceStage =
+        input.appointmentType === "site_walkthrough" ||
+        input.appointmentType === "property_visit" ||
+        (input.appointmentType === "owner_consultation" &&
+          BUSINESS_RULES.automation.advanceStageOnOwnerConsultation);
+
+      if (shouldAdvanceStage) {
         const matchedListing = input.listingSlug?.trim()
           ? db
               .prepare("SELECT id FROM rental_listings WHERE slug = ? LIMIT 1")
@@ -382,6 +410,23 @@ export const appointmentsRepository = {
           nowIso,
           linkedLeadId
         );
+
+        const leadRow = db
+          .prepare("SELECT reference_id, stage FROM crm_leads WHERE id = ? LIMIT 1")
+          .get(linkedLeadId) as { reference_id?: string; stage?: string } | undefined;
+        if (leadRow?.reference_id && leadRow.stage === "inspection_scheduled") {
+          enqueueCrmSync({
+            idempotencyKey: `lead-apt:${leadRow.reference_id}:${referenceId}`,
+            entityType: "crm_lead",
+            entityRef: leadRow.reference_id,
+            operation: "update",
+            payload: {
+              referenceId: leadRow.reference_id,
+              partialUpdate: true,
+              stage: "inspection_scheduled",
+            },
+          });
+        }
       }
     }
 

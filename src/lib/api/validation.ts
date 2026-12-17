@@ -65,6 +65,19 @@ export function phoneTail10(phone: string): string {
   return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
+/**
+ * SQL expression returning the normalized last 10 digits of a phone column,
+ * stripping spaces, hyphens, pluses, parentheses, dots, and slashes.
+ */
+export function sqlPhoneTail10(columnExpr: string): string {
+  return `SUBSTR(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${columnExpr}, ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), '.', ''), '/', ''), -10)`;
+}
+
+/** Current YYYY-MM-DD calendar date in Asia/Kolkata (IST). */
+export function kolkataTodayStr(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(now);
+}
+
 /** Verifies magic bytes of uploaded files so spoofed MIME types are rejected. */
 export function verifyFileSignature(bytes: Buffer, mimeType: string): boolean {
   if (bytes.length < 4) return false;

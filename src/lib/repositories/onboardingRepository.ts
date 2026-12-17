@@ -1,6 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { SITE_CONFIG } from "@/config/site";
+import { createActivationToken } from "@/lib/auth/activation";
 import { hashPassword } from "@/lib/auth/password";
+import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
+import { syncFormsFromLead } from "@/lib/crm/statusSync";
 import { getDb, inTransaction } from "@/lib/db/client";
+import { enqueueCrmSync } from "@/lib/integrations/crmOutbox";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
 export interface OnboardingTaskRecord {
@@ -53,11 +59,32 @@ export const onboardingRepository = {
     }
 
     if (lead.converted_property_id && lead.converted_user_id) {
-      const existingTasks = this.listTasksByProperty(Number(lead.converted_property_id));
+      const propId = Number(lead.converted_property_id);
+      const ownerId = Number(lead.converted_user_id);
+      const cleanUnit = (input.unitNumber || "").trim().slice(0, 60);
+      if (cleanUnit) {
+        db.prepare(
+          "UPDATE properties SET unit_number = ?, updated_at = ? WHERE id = ? AND unit_number = ''"
+        ).run(cleanUnit, new Date().toISOString(), propId);
+      }
+      // If user was auto-converted and hasn't activated yet, allow explicit /convert call to hand back an initial password
+      let initialPassword: string | undefined;
+      const userRow = db
+        .prepare("SELECT password_set_by_staff FROM users WHERE id = ? LIMIT 1")
+        .get(ownerId) as { password_set_by_staff?: number } | undefined;
+      if (userRow && Number(userRow.password_set_by_staff || 0) === 0) {
+        initialPassword = randomBytes(8).toString("hex");
+        db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+          hashPassword(initialPassword),
+          ownerId
+        );
+      }
+      const existingTasks = this.listTasksByProperty(propId);
       return {
         ok: true,
-        propertyId: Number(lead.converted_property_id),
-        ownerUserId: Number(lead.converted_user_id),
+        propertyId: propId,
+        ownerUserId: ownerId,
+        initialPassword,
         tasks: existingTasks,
       };
     }
@@ -155,6 +182,22 @@ export const onboardingRepository = {
          WHERE id = ?`
       ).run(ownerUserId, propertyId, nowIso, input.leadId);
 
+      const leadRef = String(lead.reference_id || "");
+      if (leadRef) {
+        syncFormsFromLead(leadRef, { stage: "won" }, nowIso);
+        enqueueCrmSync({
+          idempotencyKey: `lead-won-owner:${leadRef}`,
+          entityType: "crm_lead",
+          entityRef: leadRef,
+          operation: "update",
+          payload: {
+            referenceId: leadRef,
+            partialUpdate: true,
+            stage: "won",
+          },
+        });
+      }
+
       db.prepare(
         "UPDATE agreements SET property_id = ?, updated_at = ? WHERE lead_id = ? AND property_id IS NULL"
       ).run(propertyId, nowIso, input.leadId);
@@ -188,6 +231,28 @@ export const onboardingRepository = {
           actor: input.adminEmail,
           target: `onboarding_override:lead_${input.leadId}`,
           details: `Onboarding gate bypassed with reason: ${override.slice(0, 250)}`,
+        });
+      }
+
+      if (initialPassword && BUSINESS_RULES.automation.sendAccountActivationEmail && !email.endsWith("@ibhan.local")) {
+        const { token } = createActivationToken(ownerUserId);
+        const activateUrl = `${SITE_CONFIG.siteUrl}/activate/${encodeURIComponent(token)}`;
+        enqueueAutomationJob({
+          idempotencyKey: `owner-activate:${ownerUserId}:${propertyId}`,
+          eventType: "account_activation",
+          entityId: String(lead.reference_id || `lead-${input.leadId}`),
+          channel: "email",
+          recipient: email,
+          payload: {
+            subject: `Activate your Ibhan Owner Portal (${code})`,
+            text: [
+              `Hello ${String(lead.full_name)},`,
+              `Your property (${code}, ${String(lead.locality)}) is now onboarded with Ibhan Property Management.`,
+              `Set your own secure password here (valid for 7 days): ${activateUrl}`,
+              `Warm regards,`,
+              SITE_CONFIG.brandName,
+            ].join("\n"),
+          },
         });
       }
 
