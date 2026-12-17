@@ -1,5 +1,7 @@
 # 07 — Addressing Frappe CRM Gaps: End-to-End Property Operations, WhatsApp & AI Voice/Text Agents
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Purpose:** Frappe CRM (`frappe/crm`) is a horizontal sales CRM—not an end-to-end Indian property management platform. This specification catalogs every critical capability **missing or deficient in Frappe CRM** required to run Ibhan Property Management end-to-end, and defines the exact architecture to close each gap cleanly—specifically covering **WhatsApp Business Cloud API**, **AI Text Chat Agents**, **AI Voice Agents + Indian Telephony**, and **Core Property Management Operational Gaps**.
 
 ---

@@ -1,4 +1,7 @@
 # Ibhan Property Management | Independent readiness review
+
+> **Historical document notice (17 December 2026):** This report records the code and synthetic checks at the stated date and baseline. Some findings have since changed. It does not establish live-provider delivery, customer adoption or current launch readiness. See [current implementation and readiness](CURRENT_STATUS.md).
+
 16 December 2026 · Joka, Kolkata · Baseline `3c7cede` plus local changes, uncommitted
 
 ## A. Executive decision

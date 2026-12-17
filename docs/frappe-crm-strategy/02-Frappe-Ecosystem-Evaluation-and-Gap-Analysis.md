@@ -1,5 +1,7 @@
 # 02 — Frappe Ecosystem Evaluation, Gap Analysis & UX Consistency
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Reference Repositories:** `https://github.com/frappe/crm`, `https://github.com/frappe`, `https://docs.frappe.io/`  
 **Evaluation Principle:** Recommend a Frappe product only where it solves a verified business gap better and more economically than extending Ibhan PM.
 

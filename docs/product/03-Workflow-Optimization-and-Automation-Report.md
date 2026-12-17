@@ -1,5 +1,7 @@
 # 03 — Workflow Optimization & Autonomous Automation Report
 
+> **Historical document notice (17 December 2026):** This report records the code and synthetic checks at the stated date and baseline. Some findings have since changed. It does not establish live-provider delivery, customer adoption or current launch readiness. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Date:** 17 December 2026  
 **Scope:** End-to-end audit and optimization of Ibhan Property Management (`C:\Siyawat\Ibhan Interiors\Ibhan PM\Ibhan`).  
 **Principle Applied:** Eliminate → Simplify → Automate deterministically (`L1–L3`) → AI-assist (`L4`) → Human exception/authorization (`L5`).

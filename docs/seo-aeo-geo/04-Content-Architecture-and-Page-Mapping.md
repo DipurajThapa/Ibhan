@@ -1,5 +1,7 @@
 # 04 - Content Architecture and Page-by-Page Mapping
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 This document defines Ibhan Property Management's topical pillar structure, internal linking architecture, and single-purpose page mapping so commercial services, rental inventory, and educational guides strengthen each other without keyword cannibalisation.
 
 ---

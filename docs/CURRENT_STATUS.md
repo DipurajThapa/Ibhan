@@ -1,0 +1,30 @@
+# Current implementation and readiness
+
+**Code baseline:** `b96b64f` on `main`, reviewed 17 December 2026. **Evidence level:** source inspection and repository test reports. This page records what exists in code and what still needs an external or operational check. It does not certify the live deployment or establish customers, revenue, service quality, or legal compliance.
+
+## What is implemented in the repository
+
+| Area | Current implementation | Evidence and limit |
+| --- | --- | --- |
+| Public acquisition | Service pages, Joka guides, forms, rental discovery, verified-listing publication gate, booking, UTM and first-party funnel events | [`src/app/`](../src/app/), [`src/lib/crm/workflowEngine.ts`](../src/lib/crm/workflowEngine.ts), [`src/lib/analytics/`](../src/lib/analytics/). A fresh normal database has no sample rental listings; `IBHAN_DEMO_SEED=true` is for disposable data. |
+| CRM and staff work | Contacts, lead scoring, tasks, coordinator routing, a staff console, owner onboarding, coordinator account creation, offer decisions, handover actions, repair quotes, statements, jobs and exception review | [`src/components/admin/`](../src/components/admin/). These controls exist; one full real transaction by a nontechnical operator remains to be observed. |
+| Owner and resident access | Role-scoped owner portal with property, inspection, quote and statement views; resident repair portal; coordinator visit, consultation and inspection workspace | [`src/components/owner/`](../src/components/owner/), [`src/components/auth/`](../src/components/auth/), [`src/components/agent/`](../src/components/agent/). No real customer service cycle is evidenced here. |
+| Leasing | Rental application, offer, reservation, agreement, payment reference, tenancy close, handover and resident activation flows | [`src/lib/repositories/`](../src/lib/repositories/), [`src/app/api/admin/rentals/`](../src/app/api/admin/rentals/). Physical checks, owner decisions, keys, bank settlement and disputes require people and evidence outside these records. |
+| Communications | Resend email adapter, optional Meta WhatsApp webhook and template adapter, optional Exotel webhook, AI web chat with grounded fallback, Frappe CRM outbox and retry UI | [`src/lib/notifications/email.ts`](../src/lib/notifications/email.ts), [`src/lib/integrations/`](../src/lib/integrations/), [`src/lib/ai/`](../src/lib/ai/). Mock and synthetic checks do not prove live email, WhatsApp, calls, Gemini, or Frappe delivery. There is no live AI voice agent in this repository. |
+| Security and privacy | Password sessions, role and property checks, CSRF controls, audit logging, document access tokens, erasure endpoint | [`src/lib/auth/`](../src/lib/auth/), [`src/lib/security/`](../src/lib/security/), [`src/lib/storage/documentVault.ts`](../src/lib/storage/documentVault.ts). The vault currently stores files on local disk; erasure and access rules need deployment and legal review. |
+| Operations | SQLite database, local snapshot command, job runner and `/api/health` job and backup-manifest fields | [`src/lib/db/`](../src/lib/db/), [`scripts/backup-db.mjs`](../scripts/backup-db.mjs), [`src/app/api/health/route.ts`](../src/app/api/health/route.ts). Off-host file backups, restore drills, scheduler monitoring and live-provider checks are separate work. |
+
+## Material work still open
+
+1. **Prove the actual service.** Complete an owner onboarding, inspection, approved repair, statement, rental, renewal or exit with a nontechnical coordinator and real operating evidence. The UI has controls for many steps, including coordinator creation, statements and handover, but their presence does not prove a safe end-to-end service.
+2. **Connect and observe providers.** Configure live email, Meta WhatsApp, Frappe CRM or Exotel only where needed. Verify delivery, failures, retries, opt-outs and human ownership. The repository walkthrough used a mock Frappe server and synthetic accounts. [`product/02-CRM-Walkthrough-Report.md`](product/02-CRM-Walkthrough-Report.md).
+3. **Protect and reconcile records and money.** Add off-host encrypted database and file backups with a restore drill. Verify payees and bank transactions; distinguish company fees from owner rent and deposits. Complete invoice, expense, deposit and dispute procedures.
+4. **Finish tenancy lifecycle and consent.** Validate owner approval, physical ID review, keys, evidence-backed handover, renewal, exit inspection, deposit settlement and access revocation with staff and customers. The current staff handover action marks every checklist item true and can use placeholder meter text; the end-tenancy action submits a fixed deposit note. Those records must not be treated as proof of a physical handover or settled deposit. [`OperationsAndOnboardingPanel.tsx`](../src/components/admin/OperationsAndOnboardingPanel.tsx).
+5. **Demonstrate commercial traction.** The repository contains no verified paying-customer count, revenue, retention, acquisition cost or contribution margin. Those require operational records and should never be inferred from synthetic CRM rows or test payments.
+
+## Documentation rules
+
+- Use this page and the [README](../README.md) for present-tense implementation status. The [product](../specs/IBHAN-01/PRODUCT.md) and [technical](../specs/IBHAN-01/TECH.md) specifications describe the current system boundary.
+- Files dated 16–17 December under `business-automation-plan/`, `frappe-crm-strategy/`, `seo-aeo-geo/`, `product/02-*`, `product/03-*`, and `Independent-readiness-2026-12-16.md` are historical audit, design or test records. Preserve their original observations; compare any present-tense claim with this page and current source.
+- A repository test passing means the tested case passed in its stated environment. It is not a live delivery, customer, security, legal, or financial audit.
+- Update the code baseline and evidence on this page whenever the implementation changes. Do not silently turn a proposed workflow or unconfigured adapter into a deployed feature.

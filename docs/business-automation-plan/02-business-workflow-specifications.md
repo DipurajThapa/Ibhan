@@ -1,5 +1,7 @@
 # 02 — Business Workflow Specifications
 
+> **Historical document notice (17 December 2026):** This audit, specification or plan reflects the earlier 16 December baseline. Several items listed as missing have since been implemented. It remains useful for rationale, but is not a current feature or launch checklist. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Scope:** Commercial operating workflows for Ibhan Property Management (Property Management, Rental Management, and Rental Brokerage in Joka, Kolkata). Sales and resale are excluded.
 
 ---

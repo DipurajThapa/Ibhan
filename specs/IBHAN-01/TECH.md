@@ -1,40 +1,31 @@
-# IBHAN-01 — Technical Specification: Ibhan Property Management Website
+# IBHAN-01 — Technical specification
 
-## 1. Architecture Overview
-- **Framework:** Next.js 16.5.1 (App Router, Turbopack, `cacheComponents: true`, `partialPrefetching: true`) with React 19.3.1 + TypeScript 5
-- **Optimization & Security:** `next.config.ts` serves AVIF/WebP image formats, response compression, security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Content-Security-Policy`, `Strict-Transport-Security`), immutable 1-year asset caching (`/fonts`, `/brand`, `/images`), plus `src/app/robots.ts` and `src/app/sitemap.ts`. Upkeep rules and the pre-release check: `docs/SEO_MAINTENANCE.md`.
-- **Database:** Embedded SQLite via Node.js 24 built-in `node:sqlite` (`data/ibhan.db`, WAL mode, foreign keys) wrapped under `src/lib/repositories/` and `src/lib/submissions/`. Dynamic Server Components reading live SQLite (`blog`, `blog/[slug]`, `/`, `/property-management`) use `await connection()` inside `<Suspense>`.
-- **Authentication & RBAC:** `scryptSync` + `timingSafeEqual` (`src/lib/auth/password.ts`) and DB-backed `sessions` with `HttpOnly`, `SameSite=Lax` cookies (`src/lib/auth/session.ts`). `requireAdminApi()` enforces `401` when unauthenticated and `403` when signed in with a non-`admin` role.
+**Code baseline:** `b96b64f`, reviewed 17 December 2026. This is a source-level description. It is not a deployment, security or recovery certification. See [current status](../../docs/CURRENT_STATUS.md).
 
----
+## Architecture
 
-## 2. Database Schema (`src/lib/db/schema.ts`) & Automation (`src/lib/crm/workflowEngine.ts`)
-- `users`, `sessions`: Resident (`resident.joka@ibhan.in`) & Staff Administrator (`admin@ibhan.in`) accounts seeded via `src/lib/db/seedUsers.ts`, with passwords read from `RESIDENT_PASSWORD` and `ADMIN_PASSWORD` (set in `.env.local`, never committed)
-- `crm_leads`, `crm_lead_activities`, `crm_follow_up_tasks`: Unified automated lead pipeline filled by the shared enquiry form (`EnquiryForm`), with `/api/enquiries` and `/api/callbacks` leads with deterministic scoring (`0–100`), SLA prioritization (`high`/`medium`/`standard`), rule-based coordinator routing, returning-contact matching, stage-change follow-up task generation, and optional webhook dispatch
-- `blog_posts`: Full CMS-managed editorial posts (`status` `'draft' | 'published'`, `body_json`, `cover_image`, `featured`)
-- `owner_enquiries`, `callback_requests`, `tenant_requests`: Legacy lead tables & authenticated resident repair requests (`IBH-TNT-...`, scoped to `user_id`)
-- `newsletter_subscribers`: Opt-in newsletter list
+- Next.js 16.5.1 App Router, React 19.3.1, TypeScript 5, Tailwind CSS 4.3.3 and Node.js 24. The application runs server code and API routes in the same deployment.
+- Embedded `node:sqlite` persists to `DATABASE_PATH` (default `data/ibhan.db`) with WAL and foreign keys. [`src/lib/db/schema.ts`](../../src/lib/db/schema.ts) defines the schema; repositories under [`src/lib/repositories/`](../../src/lib/repositories/) own most domain access. SQLite and local uploads require persistent storage, one coordinated deployment and backed-up files.
+- Role-scoped DB sessions for `admin`, `agent`, `owner` and `tenant`; password hashing, route guards and property access checks live in [`src/lib/auth/`](../../src/lib/auth/) and [`src/lib/security/`](../../src/lib/security/). A route check cannot replace cross-account authorization tests on the deployed host.
+- Owner enquiries and resident repairs are saved in SQLite. Optional Apps Script and CRM webhooks mirror saved records; [`src/lib/submissions/webhook.ts`](../../src/lib/submissions/webhook.ts) logs retries. There is no runtime switch to a Sheets storage adapter.
+- The public app uses metadata, structured data, `robots.ts`, `sitemap.ts` and cache/privacy headers. Keep private and token routes out of search indexes and analytics payloads.
 
----
+## Main subsystems
 
-## 3. API Routes (`src/app/api/`)
-- `POST /api/leads` — Unified client lead intake executing scoring, routing, task creation, and WhatsApp link generation
-- `POST /api/auth/login`, `POST /api/auth/logout`
-- `GET /api/health` — Database check reporting `postsCount`
-- `GET / POST /api/tenant-requests` — Requires authenticated session (`401` unauthenticated)
-- `GET /api/admin/overview` — Staff dashboard metrics (`401`/`403` guarded)
-- `GET /api/admin/crm/leads` (`?format=csv`), `GET / PATCH /api/admin/crm/leads/[id]`, `GET /api/admin/crm/tasks`, `PATCH /api/admin/crm/tasks/[id]` — Protected Automated CRM Pipeline & Task APIs
-- `GET / POST /api/admin/posts`, `GET / PATCH / DELETE /api/admin/posts/[id]` — Protected Blog CMS APIs
-- `GET / PATCH /api/admin/crm/enquiries`, `/enquiries/[id]`, `/callbacks`, `/callbacks/[id]`, `/tenant-requests`, `/tenant-requests/[id]`
-- `GET /api/admin/crm/subscribers` (`?format=csv`), `GET / POST /api/admin/crm/residents`
+| Subsystem | Source | Current boundary |
+| --- | --- |
+| Lead intake, scoring, routing, tasks | `src/lib/crm/`, `src/app/api/leads/`, `src/app/api/enquiries/` | SQLite is authoritative; live response times need measurement. |
+| Rental listings, appointments and leasing | `src/lib/repositories/rental*`, `appointmentsRepository.ts`, `src/app/api/admin/rentals/` | Published/verified gates and transaction checks exist; physical truth and bank settlement remain external. |
+| Owner and resident operations | `src/lib/repositories/operationsRepository.ts`, `src/app/api/owner/`, `src/app/api/tenant-requests/` | Staff and customer screens exist; service execution and final reconciliation need observation. |
+| Jobs and transactional email | `src/lib/automation/jobRunner.ts`, `src/lib/notifications/email.ts` | Missing `RESEND_API_KEY` produces a distinct simulated state. Configure the scheduler and delivery monitoring for production. |
+| Frappe CRM | `src/lib/integrations/frappeClient.ts`, `crmOutbox.ts`, `src/app/api/integrations/frappe/` | Durable outbox, retry and signed webhook code exist; real instance and field mapping remain unverified. |
+| WhatsApp and voice | `src/lib/integrations/whatsappTemplates.ts`, `src/app/api/integrations/whatsapp/`, `src/app/api/integrations/voice/exotel/` | Adapters and webhooks exist. Live Meta and Exotel delivery and an AI voice agent are not established by repository tests. |
+| AI chat | `src/lib/ai/chatAgent.ts`, `src/lib/ai/ibhanTools.ts` | Gemini is optional; grounded fallback works without an API key. Human handoff is still an operating process. |
+| Documents and erasure | `src/lib/storage/documentVault.ts`, `src/app/api/documents/`, `src/app/api/admin/privacy/erase/` | Local private files and short-lived signed links exist. Encryption, off-host file backup and legal retention need review. |
+| Backups and health | `scripts/backup-db.mjs`, `src/app/api/health/route.ts` | Local snapshot and basic job/backup status exist. They do not prove off-host recovery or external provider health. |
 
----
+## Local verification
 
-## 4. Verification Criteria
-1. Zero banned localities (`Thakurpukur`, `Behala`, `Diamond Harbour`), zero `FloatingWhatsApp`, zero old Sage hexes in `src/`.
-2. `npm run lint` and `npm run build` succeed with `0` errors.
-3. Playwright E2E + Visual Audit verifies:
-   - All public and gated routes return HTTP `200`, plus `/robots.txt` and `/sitemap.xml`.
-   - `Blog` appears in both Header and Footer and navigates cleanly to `/blog` and `/blog/[slug]`.
-   - Zero broken images, zero horizontal overflow (`1440px` and `390px`), single-line desktop `<h2>` headings (`height <= 60px`).
-   - RBAC (`401` unauthenticated, `403` tenant on `/api/admin/**`), Blog CMS publish/live/delete lifecycle, Owner CRM persistence, and Resident Repair technician assignment sync to `/tenant-support`.
+Use a disposable `DATABASE_PATH` and synthetic accounts. Run `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npx playwright test`, and `node scripts/test-free-integrations.mjs` as relevant. `npm run check:site` checks a running copy. The repository's dated walkthrough used a mock Frappe server, synthetic contacts and no external sends. Passing tests does not prove live integrations, production security, owner consent, legal validity, or business traction.
+
+Before live customer use, verify a full operator-led service cycle, bank reconciliation, provider delivery, cross-account access, file backup and off-host restore, scheduler alerts, tenancy exit and deposit handling. Record the deployment and evidence separately from this specification.

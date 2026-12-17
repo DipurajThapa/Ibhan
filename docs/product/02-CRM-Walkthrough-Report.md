@@ -1,5 +1,7 @@
 # CRM Workflow Walkthrough — Step-by-Step Report with Dashboard Captures
 
+> **Historical document notice (17 December 2026):** This report records the code and synthetic checks at the stated date and baseline. Some findings have since changed. It does not establish live-provider delivery, customer adoption or current launch readiness. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Run:** 17 Dec 2026 · isolated server (`127.0.0.1:3240`), disposable SQLite DB, mock Frappe CRM, synthetic data only, no external sends.
 **Re-run:** `node scripts/crm-walkthrough.mjs serve` then `node scripts/crm-walkthrough.mjs step <1-8>`; `... final` for full-page captures.
 **Screenshots folder:** `C:\Users\Lenovo\.gemini\antigravity\brain\fb172169-b976-4f57-8d84-1d3f0c92393a\walkthrough\`

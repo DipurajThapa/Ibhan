@@ -1,5 +1,7 @@
 # 05 — Verification and Launch Readiness
 
+> **Historical document notice (17 December 2026):** This audit, specification or plan reflects the earlier 16 December baseline. Several items listed as missing have since been implemented. It remains useful for rationale, but is not a current feature or launch checklist. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Launch Criterion:** The first commercially operational release is ready when Ibhan can reliably execute all three end-to-end business transactions with supporting security, notifications, permissions, and failure recovery:
 1. Acquire a property owner → signed agreement → verified payment → active property management.
 2. Acquire a tenant → property visit → owner approval → rental agreement & verified payment → tenant onboarding.

@@ -1,5 +1,7 @@
 # 01 — Current State Audit
 
+> **Historical document notice (17 December 2026):** This audit, specification or plan reflects the earlier 16 December baseline. Several items listed as missing have since been implemented. It remains useful for rationale, but is not a current feature or launch checklist. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Project:** Ibhan Property Management (`C:\Siyawat\Ibhan Interiors\Ibhan PM\Ibhan`)  
 **Audit Date:** 2026-12-16  
 **Scope:** Property management, rental management, and rental brokerage operations (property sales and resale are explicitly out of scope).  

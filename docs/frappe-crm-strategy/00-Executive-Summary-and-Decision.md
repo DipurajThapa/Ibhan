@@ -1,5 +1,7 @@
 # 00 — Executive Summary & Strategic Decision: Frappe CRM for Ibhan Property Management
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Date:** 16 December 2026  
 **Project Audited:** `C:\Siyawat\Ibhan Interiors\Ibhan PM\Ibhan`  
 **Final Recommendation:** **CONDITIONAL GO** *(Staged Sidecar Integration of Frappe CRM via REST API & Webhooks — ONLY after Phase 0 Pilot Readiness & Volume Triggers are met)*

@@ -1,5 +1,7 @@
 # 02 - Brand Positioning, Messaging and Content Guidelines
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Brand:** Ibhan Property Management  
 **Home Base:** Godrej Se7en, Joka, Kolkata, West Bengal 700104  
 **Voice Standard:** Clear, grounded, attentive Indian English. No em dashes, no inflated adjectives, no generic AI openings, and no unsupported claims.

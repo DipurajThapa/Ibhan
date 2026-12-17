@@ -1,5 +1,7 @@
 # 01 - SEO, AEO, GEO and Technical Privacy Audit
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Project:** Ibhan Property Management (`C:\Siyawat\Ibhan Interiors\Ibhan PM\Ibhan`)
 **Primary Domain Target:** `https://ibhan.in` (configured in `SITE_CONFIG.siteUrl` in `src/config/site.ts`)
 **Primary Geography:** Joka (`700104`), Kolkata, with commuter demand context across South-West and South Kolkata

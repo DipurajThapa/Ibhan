@@ -1,5 +1,7 @@
 # 04 — End-to-End Business Workflows
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Scope:** Property management acquisition, rental acquisition, existing customer management, and marketing/lead nurturing across all 7 Ibhan personas.  
 **Out of Scope (Extensible):** Property sales and resale brokerage are excluded from current implementation, though Frappe `CRM Deal` pipelines can support a separate `Property Sales` pipeline in the future via configuration without schema rewrites.
 

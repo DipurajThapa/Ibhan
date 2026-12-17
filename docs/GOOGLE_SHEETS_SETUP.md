@@ -1,33 +1,22 @@
-# Google Sheets & Drive Integration Guide (S06)
+# Optional Google Sheets and Drive mirroring
 
-The Ibhan website keeps its frontend completely independent of its storage backend through the `SubmissionRepository` interface in `src/lib/submissions/types.ts`.
+**Verified against repository code at `b96b64f` (17 December 2026).** SQLite is the primary store. The application does not write `data/local-submissions.ndjson` and does not contain a `SheetsDriveAdapter` or `src/lib/submissions/index.ts` switch.
 
-## 1. Local Development Mode (Default)
-When `GOOGLE_APPS_SCRIPT_WEBHOOK_URL` is empty:
-- `POST /api/enquiries` and `POST /api/tenant-requests` validate payloads and write records locally to `data/local-submissions.ndjson` (ignored by Git).
-- Every submission returns a real reference ID (`IBH-OWN-...` or `IBH-TNT-...`).
+`src/lib/submissions/sqliteSubmissionRepository.ts` saves owner enquiries and authenticated resident repair requests to SQLite. When `GOOGLE_APPS_SCRIPT_WEBHOOK_URL` is configured, `src/lib/submissions/webhook.ts` sends an asynchronous copy and records delivery attempts in `webhook_deliveries`. Other lead and callback flows can also mirror records. A failed mirror does not roll back the saved enquiry. Staff must review failed delivery records and avoid treating the sheet as authoritative.
 
-## 2. Connecting Google Sheets & Google Drive
-1. Create a Google Sheet (e.g. `Ibhan Submissions`) and note its **Spreadsheet ID** from the URL.
-2. Create a Google Drive folder (e.g. `Ibhan Tenant Photos`) and note its **Folder ID**.
-3. Open **Extensions → Apps Script** in the Google Sheet and paste the contents of `docs/google-apps-script/Code.gs`.
-4. In Apps Script **Project Settings → Script Properties**, add:
-   - `SPREADSHEET_ID`
-   - `DRIVE_FOLDER_ID`
-   - `WEBHOOK_SECRET` (a random secret string)
-   - `ALERT_EMAIL` (who gets an email for each new enquiry, callback, lead and repair request; separate several with commas)
-   If you deployed an earlier version of this script, paste the new `Code.gs`, approve the extra "send email" permission, and deploy a new version.
-5. Click **Deploy → New deployment → Web app**:
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-6. Copy the Web App URL into `.env.local` (or your hosting provider environment variables):
+## Connect an Apps Script copy
+
+1. Create a Google Sheet and a Drive folder for any permitted repair attachments. Record their IDs.
+2. In the Sheet, open **Extensions → Apps Script** and paste [`docs/google-apps-script/Code.gs`](google-apps-script/Code.gs). Review the script and its permissions before deployment.
+3. Set Apps Script properties `SPREADSHEET_ID`, `DRIVE_FOLDER_ID`, `WEBHOOK_SECRET`, and `ALERT_EMAIL` (comma-separated recipients if needed).
+4. Deploy a new **Web app** version, executing as the script owner. The script uses a shared secret in the request body, so restrict access to the deployment URL and rotate the secret if exposed.
+5. Configure the application environment:
+
    ```env
    GOOGLE_APPS_SCRIPT_WEBHOOK_URL=https://script.google.com/macros/s/.../exec
-   SUBMISSION_WEBHOOK_SECRET=same-secret-as-script-property
+   SUBMISSION_WEBHOOK_SECRET=the-same-secret-as-the-script-property
    ```
 
-## 3. Future Migration to a Dedicated Database / CRM
-When Ibhan transitions to PostgreSQL, Supabase, or a custom CRM:
-1. Create a new adapter class implementing `SubmissionRepository` in `src/lib/submissions/`.
-2. Swap `new SheetsDriveAdapter()` in `src/lib/submissions/index.ts`.
-3. Zero changes are required in any page, form, or UI component.
+6. Submit a synthetic enquiry and repair request. Confirm the SQLite records, webhook delivery state, expected sheet rows, attachment permissions, and alert email. Exercise a failed request and the staff retry control before relying on the mirror.
+
+Do not put owner, resident, KYC, or payment data in a shared Sheet without checking access, retention, and consent. The local database and file storage still require backups. For the current Frappe sidecar design and its unverified live connection, use [current status](CURRENT_STATUS.md).

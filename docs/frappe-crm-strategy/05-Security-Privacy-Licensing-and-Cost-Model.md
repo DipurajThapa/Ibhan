@@ -1,5 +1,7 @@
 # 05 — Security, Privacy, Licensing & Cost Model
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 ---
 
 ## 1. Security & Access Control Assessment

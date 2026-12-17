@@ -1,5 +1,7 @@
 # 03 — Integration Architecture, Data Governance & Automation/BI
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Objective:** Select the simplest, most resilient architecture that keeps Ibhan PM's working operational platform intact while unlocking Frappe CRM's multi-channel communication and sales pipeline capabilities.
 
 ---
