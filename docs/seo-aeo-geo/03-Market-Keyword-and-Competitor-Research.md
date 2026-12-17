@@ -1,5 +1,7 @@
 # 03 - Market, Geographic, Competitor and Keyword Intelligence
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Note on Research Integrity:** Geographic, transport, institutional, and competitor insights below are drawn from verified public sources and local project knowledge as of 2026. **Zero keyword search volumes, CPCs, keyword difficulty scores, or estimated traffic numbers are fabricated**, because no paid third-party keyword database API or live Google Search Console history is connected to this environment.
 
 ---

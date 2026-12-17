@@ -1,5 +1,7 @@
 # 03 — Prioritised Development Backlog
 
+> **Historical document notice (17 December 2026):** This audit, specification or plan reflects the earlier 16 December baseline. Several items listed as missing have since been implemented. It remains useful for rationale, but is not a current feature or launch checklist. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Prioritisation Lens:** Revenue-first — shortest reliable path to completing all three commercial transactions (Owner Acquisition → Signed Agreement & Verified Payment → Active Service; Tenant Acquisition → Visit & Rental Agreement → Onboarding; Ongoing Property Management → Inspection, Repair Approval & Monthly Statement).
 
 **Effort Assumptions:** Estimates assume 1 full-stack developer (or coding agent with human review) working in the existing Next.js 16 + SQLite codebase without rewrites or unnecessary external infrastructure.

@@ -2,6 +2,8 @@
 
 Short rules for anyone who edits the site. The code already enforces most of them.
 
+For current implementation and launch evidence, use [current status](CURRENT_STATUS.md). Search performance and published business facts must be checked against live data; repository tests alone cannot establish them.
+
 ## Before every release
 
 ```

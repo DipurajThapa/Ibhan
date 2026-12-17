@@ -1,5 +1,7 @@
 # 06 — Phased Implementation Roadmap, Testing & Rollback Strategy
 
+> **Historical document notice (17 December 2026):** This is a pre-implementation design and cost snapshot. The current code already contains a Frappe outbox, webhook and communication adapters; a live Frappe, Meta or Exotel connection is still unverified. Recheck product, license and price claims before a deployment decision. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Prerequisite Rule:** Do **not** begin Phase 1 Frappe CRM deployment until **Phase 0** pre-launch pilot gates in Ibhan PM are closed and the business hits the adoption trigger (≥ 15–25 active leads/week, ≥ 2–3 sales coordinators, or an explicit operational need for shared WhatsApp/Exotel call logging).
 
 ---

@@ -1,5 +1,7 @@
 # 05 - 90-Day Content, Local SEO and Brand Growth Plan
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Operational Principle:** Quality and accuracy ahead of publishing volume. Never generate thin programmatic location pages, fake testimonials, or bulk directory spam. **All external profile creations, directory submissions, and public partnerships below require explicit owner approval before execution.**
 
 ---

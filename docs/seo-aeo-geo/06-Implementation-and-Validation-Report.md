@@ -1,5 +1,7 @@
 # 06 - Implementation Summary and Independent Validation Report
 
+> **Historical document notice (17 December 2026):** This dated research, content plan or validation report is a snapshot. Recheck external facts, search data, public claims and implementation against current source before publication or a campaign. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Date:** 2026-12-16  
 **Project Directory:** `C:\Siyawat\Ibhan Interiors\Ibhan PM\Ibhan`  
 **Build & Runtime Target:** Next.js 16.5.1 (Turbopack, `cacheComponents: true`, `partialPrefetching: true`), React 19.3.1, TypeScript, embedded `node:sqlite`

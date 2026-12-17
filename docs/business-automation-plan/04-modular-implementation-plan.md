@@ -1,5 +1,7 @@
 # 04 — Modular Implementation Plan
 
+> **Historical document notice (17 December 2026):** This audit, specification or plan reflects the earlier 16 December baseline. Several items listed as missing have since been implemented. It remains useful for rationale, but is not a current feature or launch checklist. See [current implementation and readiness](../CURRENT_STATUS.md).
+
 **Guiding Principle:** Six dependency-ordered modules. Each completed module delivers standalone, verifiable business value without waiting for subsequent modules. Security controls, notifications, and error handling are built inside every module rather than deferred.
 
 ---

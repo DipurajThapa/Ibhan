@@ -1,117 +1,43 @@
-# Ibhan Property Management Platform — Product Scope, Status & Completion Plan
+# Product scope, status and completion plan
 
-**Version date:** 17 Dec 2026 · **Scope:** Joka, Kolkata (Godrej Se7en, DTC Southern Heights, PS The 102, IIM Joka & Diamond Park) · **Out of scope now:** property sales / resale (kept extensible).
+**Code baseline:** `b96b64f`, reviewed 17 December 2026. This is a code and documentation inventory, not evidence of a live deployment or paying customers. Read [current status](../CURRENT_STATUS.md) for evidence limits and the [product specification](../../specs/IBHAN-01/PRODUCT.md) for journeys.
 
-Status legend: ✅ Built & tested · 🟡 Built, needs real-world connection or UI polish · ⏳ Pending · 🚫 Deliberately deferred
+Status key: **Implemented** means code and a user or staff route exist; **Connected** means a live external service has been verified; **Operationally proven** means real staff and customers completed the work with measured outcomes. This repository mainly establishes the first level.
 
----
+## Scope
 
-## 1. Product vision & users
+Ibhan serves Joka owners needing vacant care, occupied-home support, repairs and rental management; prospective tenants searching and applying for homes; residents reporting repairs; and staff coordinating that work. Property sales and resale are outside current scope.
 
-One connected platform for an owner-first property management and rental business.
-
-| User | Needs | Surface |
+| Capability | Code status at this baseline | Remaining proof or work |
 | --- | --- | --- |
-| Individual / multi-property owner | Care, inspections, rent, approvals, statements | Website → `/owner` portal |
-| NRI / overseas owner | 24/7 reply, remote approvals, digital agreements | Website, AI chat, WhatsApp, `/owner` |
-| Prospective tenant | Verified listings, visit booking, application | `/rentals`, AI chat, WhatsApp |
-| Existing tenant | Repairs, status, renewal | `/tenant-support` |
-| Field coordinator | Assigned visits, inspections, outcomes | `/agent` |
-| Staff / admin | Pipeline, agreements, payments, onboarding, reporting | `/admin` (+ Frappe CRM when enabled) |
+| Public service site, guides, CMS and newsletter | Implemented | Verify live search, content accuracy and subscriber delivery separately. |
+| Owner and tenant lead intake, CRM routing and tasks | Implemented | Measure actual response, lead quality, acquisition cost and conversion. |
+| Rental listing, visit, application and leasing flows | Implemented | Verify owner mandates, fresh availability, photos, total charges, real visits, owner choice and handover. |
+| Owner, resident, agent and admin portals | Implemented | Observe a full nontechnical operator journey and customer access on the deployed host. |
+| Staff onboarding, coordinator creation, offer decisions, handover, quotes and statements | Controls exist in `OperationsAndOnboardingPanel.tsx` | The handover control can submit all checks as true with placeholder meter text; tenancy close uses a fixed deposit note. Require actual evidence and reconciliation. Older documents saying these controls are absent are superseded. |
+| Account activation and tenancy end | Implemented | Validate delivered activation links, renewal, exit inspection, deposit settlement and access revocation. |
+| Email | Adapter implemented; simulation without `RESEND_API_KEY` | Configure live provider and verify acceptance, inbox arrival, bounce and retry. |
+| WhatsApp, Exotel and Frappe CRM | Adapters, webhooks and CRM outbox implemented | Real accounts, configuration, approved templates, mapping, consent, delivery and failure recovery remain unverified here. |
+| Gemini chat | Optional model call with grounded fallback | Configure key, test live model and human takeover; AI voice agent is not implemented. |
+| Document vault and erasure endpoint | Implemented | Vault files remain on local disk. Review encryption, backup, retention, access and legal process. |
+| SQLite backup and health | Local snapshot command and basic queue/backup fields | Schedule off-host encrypted database and file copies, restore test, alerting and capacity measurement. |
+| Accounting and owner funds | Payment references, manual verification, expense states and statements | Full invoices, bank reconciliation, trust ledger, reversals and dispute process are not established. |
+| Commercial evidence | No verified metrics in repository | Collect paying-owner count, company fees, retention, acquisition cost, hours and contribution per home. |
 
-## 2. Complete scope vs status
+## Priority order
 
-### A. Public website & acquisition
-| Capability | Status | Notes |
-| --- | --- | --- |
-| SEO/AEO/GEO website, blog CMS, newsletter with consent | ✅ | Next.js 16, ~155 KB JS budget |
-| Verified rental listings with unit/phone redaction | ✅ | Draft/unverified never public |
-| Lead forms (5 entry points), callback, contact | ✅ | Scoring, routing, dedup, IST SLA |
-| UTM first/last-touch attribution, public-routes-only analytics | ✅ | Private bearer URLs excluded |
-| AI chat concierge (EN/BN/HI, grounded) | 🟡 | Works with rule-based fallback; live Gemini needs `GEMINI_API_KEY` |
+1. **Protect records and funds:** configure a persistent host, encrypted off-host database and file backups, restore test, dedicated vault signing secret, payee confirmation and manual bank reconciliation procedure.
+2. **Prove one complete operating cycle:** have a nontechnical coordinator and finance reviewer complete owner onboarding, inspection, repair approval, invoice, statement, rental handover and tenancy close in a controlled pilot. Capture exceptions and time spent.
+3. **Turn on one communication channel at a time:** live email first, then WhatsApp, CRM or telephony when volume justifies them. Distinguish queued, simulated, provider-accepted and customer-received outcomes.
+4. **Close lifecycle gaps:** design renewal, exit, deposit settlement, complaint and reversal workflows with the people responsible for them. Test cross-account access and failed cases.
+5. **Prove the market and unit economics:** sell a clearly scoped, priced package in a small number of Joka societies; measure fees collected, work per home, travel, retention and referrals before widening coverage or adding more AI and dashboards.
 
-### B. CRM & sales workflow
-| Capability | Status | Notes |
-| --- | --- | --- |
-| Lead scoring, corridor routing, 2-working-hour SLA | ✅ | IST Mon–Sat; public holidays not skipped |
-| Dedup (5-min window, formatted phones, no orphan rows) | ✅ | Independent audit passed |
-| Stage pipeline + auto tasks + lost-lead cleanup | ✅ | `won` blocked without signed agreement + verified payment |
-| Frappe CRM sync (outbox, retry, dead-letter, HMAC webhook) | 🟡 | Verified against mock; needs a real Frappe instance + custom fields |
-| Kanban board, saved views, shared inbox | ⏳ | Provided by Frappe CRM once connected |
-| Marketing campaigns / drip sequences | ⏳ | Needs approved WhatsApp templates + consent segments |
+## Release evidence to keep
 
-### C. Messaging & voice
-| Capability | Status | Notes |
-| --- | --- | --- |
-| Transactional email (ack, reminders, renewal) | 🟡 | Simulated until `RESEND_API_KEY` set |
-| WhatsApp webhook, STOP/START, human-takeover silence | 🟡 | Verified with signed test payloads; needs Meta WABA |
-| Exotel voice webhook, call logging, PII redaction | 🟡 | Verified; needs Exotel account |
-| AI voice agent (live calls) | ⏳ | Webhook side built; the voice bot itself is not |
-| WhatsApp utility templates (6 defined) | ⏳ | Must be submitted/approved in Meta |
+- Tested commit, environment, sample account roles, database path and deployment URL.
+- One full owner and one full rental transaction completed through screens by a nontechnical operator, with genuine authorizations and bank references checked outside the software.
+- Scheduler run, provider delivery evidence, failure alert, retry and opt-out checks for each enabled channel.
+- Off-host database **and** file restore on a clean machine; access checks across two unrelated owners and residents.
+- Paid pilot results that separate company revenue from owner rent and deposits.
 
-### D. Operations
-| Capability | Status | Notes |
-| --- | --- | --- |
-| Appointments: slot lock, reschedule, cancel, reminders | ✅ | Capacity is global per slot, not per agent |
-| Agreements: digital signing, document hash, reissue | ✅ | Legal validity needs counsel review |
-| UPI payment reference + manual bank verification | ✅ | No automatic bank reconciliation |
-| Owner onboarding, checklist, property activation | ✅ | |
-| Rental application → hold → approval → closure → handover | ✅ | Single-transaction close |
-| Resident repairs, owner quote approval, statements | ✅ | |
-| Vendor directory | 🟡 | Directory only; not linked to work orders |
-| Private document/KYC vault (masked IDs, 5-min signed URLs) | 🟡 | Local disk; move to encrypted object storage |
-| DPDP erasure across all tables | ✅ | Independent audit passed |
-
-### E. Platform & governance
-| Capability | Status | Notes |
-| --- | --- | --- |
-| RBAC, CSRF, security headers, audit log | ✅ | |
-| Backups (SQLite snapshot) | 🟡 | Local only; no off-host copy or restore drill |
-| Monitoring / health | 🟡 | Health counts posts only |
-| Accounting, GST invoices, trust ledger | ⏳ | |
-| Renewals, exit inspection, deposit settlement | ⏳ | Reminders exist; full flow does not |
-| Reporting dashboards (KPIs, conversion by source) | 🟡 | Basic counts; no trend/funnel charts |
-
-## 3. What is pending, why, and how to complete it
-
-| # | Pending item | Why pending | How to complete | Effort | Depends on |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Off-host encrypted backups + restore drill | Single-disk SQLite; was out of build scope | Nightly `VACUUM INTO` → encrypt → upload to R2/S3 Mumbai; quarterly restore test | 1–2 d | Storage account |
-| 2 | Real Frappe CRM connection | Needs hosting + account; verified on mock only | Provision Frappe Cloud/VPS, create custom fields from doc 03, set `FRAPPE_*` env, run PoC checklist | 3–5 d | Hosting decision |
-| 3 | Live email | No provider key in repo | Create Resend account, verify domain, set `RESEND_API_KEY`/`EMAIL_FROM` | 0.5 d | Domain DNS |
-| 4 | WhatsApp go-live | Meta business verification + template approval take days | Verify WABA, submit 6 templates, set `WHATSAPP_*`, point webhook | 2–3 d + approval wait | Meta approval |
-| 5 | Live Gemini chat | Key not configured | Set `GEMINI_API_KEY`; run red-team prompts before launch | 1 d | API key |
-| 6 | Voice agent | Needs telephony, DLT registration, voice model | Start with inbound after-hours only; Exotel + Gemini Live/Sarvam; add disclosure + recording notice | 6–8 d | Exotel KYC, DLT |
-| 7 | Encrypted document storage | Local disk vault is interim | Swap `documentVault.ts` storage layer for S3/R2 with SSE | 2 d | Storage account |
-| 8 | Admin UI for every action | Several steps (statements, agent provisioning, handover) still API-first | Build one "next action" queue over existing endpoints; remove need for API use | 5–8 d | Operator feedback |
-| 9 | Accounting & trust ledger | Needs finance design + CA input | Receipt/invoice numbering now; ERPNext/Zoho Books at ~50 units | 3 d now / later | CA advice |
-| 10 | Renewal, exit, deposit settlement | Complex legal/financial flow | Add renewal offer, exit inspection checklist, deposit statement, access revocation | 5–7 d | Policy decisions |
-| 11 | Per-agent slot capacity | Global slot is a simplification | Model agent calendars; lock per agent/property | 2–3 d | Roster rules |
-| 12 | Monitoring & alerting | Health is minimal | Queue age, backup age, dead-letter count, scheduler heartbeat, alert email | 2 d | |
-| 13 | Legal & compliance review | Not a software task | Counsel review of agreements, West Bengal tenancy, DPDP notices, retention periods | external | Counsel |
-| 14 | Public-holiday-aware SLA | Calendar not modelled | Add holiday table consumed by `workingHours.ts` | 1 d | |
-| 15 | Load / concurrency test | Never run | k6 on enquiry, booking, outbox; confirm single-writer SQLite adequacy | 2 d | Staging |
-
-## 4. Recommended completion order
-
-1. **Safety first (1, 7, 12, 13):** backups, encrypted storage, monitoring, legal review.
-2. **Make existing flows usable (8, 3):** operator queue UI, live email.
-3. **Reach customers (4, 5):** WhatsApp and live AI chat, after consent text is approved.
-4. **Scale sales (2):** connect Frappe CRM once weekly lead volume or team size justifies it.
-5. **Close the lifecycle (10, 9, 11, 14).**
-6. **Voice (6)** last, inbound only first.
-
-## 5. Release gates (do not launch before)
-
-- Restore of a backup verified on a clean machine.
-- One owner and one rental journey completed by a non-technical operator without API calls.
-- Zero unexplained funds; payee confirmation process written down.
-- Consent notices approved; erasure drill repeated.
-- All items in the independent audit register closed or accepted in writing.
-
-## 6. Verification evidence to date
-
-- Typecheck, lint, production build: clean (77 routes).
-- Playwright: 17/17. Mock-server integration: 6/6.
-- Two independent cold audits: final verdict PASS for CRM workflows and messaging (0 open P0–P3).
-- Step-by-step walkthrough with dashboard captures: see `crm-walkthrough-report.md`.
+The dated [CRM walkthrough](02-CRM-Walkthrough-Report.md) and [automation report](03-Workflow-Optimization-and-Automation-Report.md) document synthetic checks at their original baselines. They should not be presented as live-provider or market validation.
