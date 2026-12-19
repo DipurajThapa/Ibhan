@@ -5,13 +5,13 @@ description: Optimize or refactor for order-of-magnitude gains rather than small
 
 # Ambitious optimization
 
-Assume a 10x or larger improvement exists somewhere and look until you find the biggest one. Small tweaks are acceptable only after the large options are ruled out with evidence.
+The target is a 10x or larger gain. A small tweak ships only after the larger options have been measured or ruled out with evidence, because marginal changes add risk without moving the outcome.
 
-1. Measure a baseline first with a number you can re-run: build time, route TTFB, Playwright duration, query time, bundle size, or lines of code for a refactor.
-2. Search wide before deep, across four angles:
-   - Speed: where does the time actually go? Profile; don't guess.
-   - Altitude: what is the end outcome (an owner gets a statement, a lead gets a reply)? Could a whole step be removed instead of made faster?
-   - Depth: what would a specialist in SQLite, Next.js rendering or web performance check first (indexes and N+1 queries, static versus dynamic rendering, caching, payload size)?
-   - Range: is there a technique from another field that fits better (batching, precomputation, event sourcing, a queue)?
-3. Rank the options by expected gain over effort, and pick the largest gain that is safe to ship.
-4. Prove it: the same measurement before and after, plus `verify-change`. The anti-shortcut rules there apply here too.
+1. Measure a baseline you can re-run: build time, route TTFB, Playwright duration, query time, bundle size, or lines of code for a refactor.
+2. List candidate changes from four angles:
+   - Speed: where the time goes, from a profile rather than a guess.
+   - Altitude: the end outcome (an owner gets a statement, a lead gets a reply), and whether a whole step can be removed instead of made faster.
+   - Depth: what a SQLite, Next.js rendering or web performance specialist would check first, such as indexes and N+1 queries, static versus dynamic rendering, caching and payload size.
+   - Range: techniques from other fields that fit better, such as batching, precomputation or a queue.
+3. Rank the candidates by expected gain over effort, and build the largest one that is safe to ship.
+4. Re-run the same measurement and `verify-change`, and report both numbers.

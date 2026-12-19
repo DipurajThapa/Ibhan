@@ -9,14 +9,17 @@
       "Read(./data/**)",
       "Edit(./AGENTS.md)",
       "Bash(cat .env*)",
-      "Bash(git push --force:*)",
-      "Bash(git push -f:*)"
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push *+*)"
     ],
     "allow": [
       "Bash(npx tsc --noEmit)",
       "Bash(npm run lint)",
-      "Bash(npm run build)",
-      "Bash(npx playwright test:*)",
+      "Bash(npm run build:check)",
+      "Bash(npx playwright test*)",
       "Bash(node scripts/test-free-integrations.mjs)"
     ]
   }
