@@ -6,6 +6,7 @@ import type { ConsultationRecord } from "@/lib/repositories/agentsRepository";
 import { Calendar, ClipboardList, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { PropertyProfileEditor } from "@/components/properties/PropertyProfileEditor";
 
 interface AgentLeadRow {
   id: number;
@@ -35,6 +36,7 @@ interface AgentAppointmentRow {
 export function AgentWorkspaceClient({ user }: { user: AuthUser }) {
   const router = useRouter();
   const [properties, setProperties] = useState<Array<{ id: number; code: string; society: string }>>([]);
+  const [profileFlat, setProfileFlat] = useState("");
   const [leads, setLeads] = useState<AgentLeadRow[]>([]);
   const [appointments, setAppointments] = useState<AgentAppointmentRow[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
@@ -548,6 +550,26 @@ export function AgentWorkspaceClient({ user }: { user: AuthUser }) {
                     ))}
                 </ul>
               )}
+            </div>
+
+            <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
+              <h2 className="text-lg font-semibold text-[#262924]">Update flat details</h2>
+              <p className="mt-1 text-xs text-[#5C635A]">
+                Size, furnishing and similar facts save straight away. Rent, deposit, tenant
+                preference and availability wait for the owner to confirm.
+              </p>
+              <select
+                aria-label="Flat to update"
+                value={profileFlat}
+                onChange={(e) => setProfileFlat(e.target.value)}
+                className="field mt-3"
+              >
+                <option value="">{properties.length ? "Select property" : "No assigned properties"}</option>
+                {properties.map((property) => (
+                  <option key={property.id} value={property.id}>{property.code} · {property.society}</option>
+                ))}
+              </select>
+              {profileFlat && <PropertyProfileEditor key={profileFlat} propertyId={Number(profileFlat)} />}
             </div>
 
             <div className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">

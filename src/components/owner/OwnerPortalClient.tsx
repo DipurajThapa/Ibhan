@@ -3,6 +3,7 @@
 import { fetchOrExplain } from "@/lib/api/postJson";
 import type { AuthUser } from "@/lib/auth/session";
 import { RENTAL_AUTHORITY_TEXT } from "@/lib/rules/rentalAuthority";
+import { PropertyProfileEditor } from "@/components/properties/PropertyProfileEditor";
 import { Check, ClipboardCheck, FileText, Home, LogOut, ReceiptText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -77,6 +78,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
     Pick<OwnerDashboardPayload, "properties" | "summaries"> | null
   >(null);
   const [selectedFlat, setSelectedFlat] = useState("");
+  const [editingFlat, setEditingFlat] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -317,6 +319,14 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                             ` · Rent Rs. ${summary.active_rent_inr.toLocaleString("en-IN")}`}
                         </p>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingFlat(editingFlat === p.id ? null : p.id)}
+                        className="mt-2 text-xs font-semibold text-[#3D5266] underline"
+                      >
+                        {editingFlat === p.id ? "Close flat details" : "Flat details and changes"}
+                      </button>
+                      {editingFlat === p.id && <PropertyProfileEditor propertyId={p.id} />}
                     </div>
                   );
                 })}

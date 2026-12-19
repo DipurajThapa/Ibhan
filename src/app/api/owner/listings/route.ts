@@ -2,11 +2,13 @@ import { readJson } from "@/lib/api/readJson";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import {
+  FURNISHING_TYPES,
   rentalListingsRepository,
   type FurnishingType,
 } from "@/lib/repositories/rentalListingsRepository";
 import { clientAddress } from "@/lib/api/rateLimit";
 import { ownerConsentsRepository } from "@/lib/repositories/ownerConsentsRepository";
+import { resolveProfileActor } from "@/lib/repositories/propertyProfileRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { verifySameOrigin } from "@/lib/security/csrf";
 import { assertPropertyAccess } from "@/lib/security/propertyAccess";
@@ -18,6 +20,8 @@ import { NextResponse } from "next/server";
  * Stage 01 governance: owner_auth_confirmed = 1, verified = 0, status = 'draft'
  * until Ibhan Staff/Admin verifies photos, keys, and society terms and publishes.
  */
+const FURNISHINGS = new Set<string>(FURNISHING_TYPES);
+
 export async function POST(request: Request) {
   const csrfError = verifySameOrigin(request);
   if (csrfError) return csrfError;
@@ -57,8 +61,16 @@ export async function POST(request: Request) {
 
     const accessErr = assertPropertyAccess(user, propertyId, "owner_listing");
     if (accessErr) return accessErr;
+    // Submitting a listing grants authority to rent, which only a title holder can give.
+    const actor = resolveProfileActor(user, propertyId);
+    if (actor !== "owner" && actor !== "staff") {
+      return NextResponse.json(
+        { ok: false, error: "Only an owner of this flat can put it up for rent." },
+        { status: 403 }
+      );
+    }
 
-    if (!body.title?.trim() || !body.monthlyRent || Number(body.monthlyRent) <= 0) {
+    if (!body.title?.trim()) {
       return NextResponse.json(
         { ok: false, error: "Enter a listing title and positive monthly rent." },
         { status: 400 }
@@ -74,10 +86,19 @@ export async function POST(request: Request) {
 
     const db = getDb();
     const prop = db
-      .prepare("SELECT society, locality, configuration FROM properties WHERE id = ? LIMIT 1")
+      .prepare("SELECT society, locality, configuration, carpet_area_sqft, furnishing, expected_rent_inr, expected_deposit_inr, available_from FROM properties WHERE id = ? LIMIT 1")
       .get(propertyId);
     if (!prop) {
       return NextResponse.json({ ok: false, error: "Property not found." }, { status: 404 });
+    }
+
+    // Anything the owner leaves blank comes from the flat's saved profile.
+    const monthlyRent = Number(body.monthlyRent || prop.expected_rent_inr || 0);
+    if (!(monthlyRent > 0)) {
+      return NextResponse.json(
+        { ok: false, error: "Enter a listing title and positive monthly rent." },
+        { status: 400 }
+      );
     }
 
     const rawConfig = (body.configuration || "").trim() || String(prop.configuration || "").trim();
@@ -96,12 +117,12 @@ export async function POST(request: Request) {
       society: String(prop.society),
       locality: String(prop.locality),
       configuration: rawConfig,
-      areaSqft: Number(body.areaSqft || 0),
-      furnishing: body.furnishing || "semi-furnished",
-      monthlyRent: Number(body.monthlyRent),
-      securityDeposit: Number(body.securityDeposit || 0),
+      areaSqft: Number(body.areaSqft || prop.carpet_area_sqft || 0),
+      furnishing: body.furnishing || (FURNISHINGS.has(String(prop.furnishing)) ? (String(prop.furnishing) as FurnishingType) : "semi-furnished"),
+      monthlyRent,
+      securityDeposit: Number(body.securityDeposit || prop.expected_deposit_inr || 0),
       maintenanceCharges: body.maintenanceCharges || "",
-      availableFrom: body.availableFrom || "Immediate",
+      availableFrom: body.availableFrom || String(prop.available_from || "") || "Immediate",
       eligibility: body.eligibility || "Families or working professionals",
       description: body.description || "",
       status: "draft",

@@ -713,6 +713,23 @@ export function applySchema(db: SqliteDatabase): void {
       ON owner_consents (consent_type, listing_id, withdrawn_at);
     CREATE INDEX IF NOT EXISTS idx_owner_consents_property
       ON owner_consents (consent_type, property_id, withdrawn_at);
+
+    CREATE TABLE IF NOT EXISTS property_change_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      field TEXT NOT NULL,
+      old_value TEXT NOT NULL DEFAULT '',
+      new_value TEXT NOT NULL DEFAULT '',
+      changed_by TEXT NOT NULL,
+      changed_by_role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'applied',
+      decided_by TEXT NOT NULL DEFAULT '',
+      decided_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_property_change_log_property
+      ON property_change_log (property_id, status, id DESC);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -768,6 +785,19 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "crm_leads", "do_not_contact", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
+
+  // IBHAN-02 WP3: one property profile shared by owner, property manager and listings.
+  ensureColumn(db, "properties", "floor", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "carpet_area_sqft", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "furnishing", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "parking", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "pets_allowed", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "preferred_tenant", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "expected_rent_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "expected_deposit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "available_from", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "rental_scope", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "profile_completed_at", "TEXT NOT NULL DEFAULT ''");
 
   // Scrub any legacy private bearer paths accidentally recorded prior to publicPath guard
   db.exec(`

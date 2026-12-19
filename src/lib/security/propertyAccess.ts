@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
-const membership = `((? = 'owner' AND stakeholder_role IN ('primary_owner','co_owner'))
+const membership = `((? = 'owner' AND stakeholder_role IN ('primary_owner','co_owner','delegate'))
   OR (? = 'agent' AND stakeholder_role = 'assigned_agent')
   OR (? = 'tenant' AND stakeholder_role = 'active_tenant'))`;
 

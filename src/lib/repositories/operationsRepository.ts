@@ -63,7 +63,7 @@ function getOwnerEmailsForProperty(propertyId: number): Array<{ email: string; f
        JOIN users u ON u.id = ps.user_id
        WHERE ps.property_id = ?
          AND ps.active = 1
-         AND ps.stakeholder_role IN ('primary_owner', 'co_owner')`
+         AND ps.stakeholder_role IN ('primary_owner', 'co_owner', 'delegate')`
     )
     .all(propertyId)
     .map((r) => ({ email: String(r.email), fullName: String(r.full_name) }));

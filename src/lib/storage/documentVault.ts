@@ -10,6 +10,12 @@ export const DOCUMENT_CATEGORIES = [
   "signed_agreement",
   "inspection_photo",
   "vendor_invoice",
+  "ownership_proof",
+  "owner_id",
+  "bank_mandate",
+  "power_of_attorney",
+  "society_authorisation",
+  "key_custody_receipt",
 ] as const;
 
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
