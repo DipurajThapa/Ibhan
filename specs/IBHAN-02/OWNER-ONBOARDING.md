@@ -129,7 +129,7 @@ All additive, using the existing `ensureColumn` pattern in `src/lib/db/schema.ts
 | `owner_prospects` (new) | name, phone, email, society, tower, units_estimate, source (`referral`, `society_event`, `cold_call`, `portal`, `walk_in`), status, assigned_to, do_not_contact, lead_id | Outreach before a form exists |
 | `prospect_touches` (new) | prospect_id, channel, outcome, notes, next_touch_at, actor | Measurable outreach |
 | `crm_leads` | `units_declared INTEGER DEFAULT 1` | Size the deal at qualification |
-| `properties` | owner_user_id is **not** added (membership stays in `property_stakeholders`); add floor, area_sqft, furnishing, parking, pets_allowed, preferred_tenant, expected_rent, expected_deposit, available_from, profile_completed_at, rental_scope | One profile reused by every listing |
+| `properties` | owner_user_id is **not** added (membership stays in `property_stakeholders`); add floor, carpet_area_sqft, furnishing, parking, pets_allowed, preferred_tenant, expected_rent, expected_deposit, available_from, profile_completed_at, rental_scope | One profile reused by every listing |
 | `agreement_properties` (new) | agreement_id, property_id, scope, fee_inr | One mandate covers many flats |
 | `agreement_signers` (new) | agreement_id, user_id or name, role, signed_at, ip | Co-owner signatures |
 | `owner_consents` (new) | as section 2.2 | Auditable consent |
@@ -142,19 +142,20 @@ All additive, using the existing `ensureColumn` pattern in `src/lib/db/schema.ts
 
 ## 5. Build plan (work packages)
 
-Each package is one PR, ships behind no flag, and is done only when its checks pass with `npx tsc --noEmit`, `npm run lint`, `npm run build:check` and the named Playwright spec.
+All seven packages are built on the `feat/owner-onboarding-audit-wp1` branch (PR 3). Each ships behind no flag and was checked with `npx tsc --noEmit`, `npm run lint`, `npm run build:check` and the named Playwright spec.
 
-| WP | Outcome | Main files | Done when (pass/fail) |
-| --- | --- | --- | --- |
-| **WP1** Dashboard scales per flat (built with this spec; `tests/e2e/owner-portfolio.spec.ts`) | Owner with 10 flats sees full history per flat | `operationsRepository.getOwnerDashboard`, `OwnerPortalClient.tsx` | Test seeds 10 properties × 12 monthly statements for one owner; `/api/owner/dashboard?propertyId=X` returns 12 for that flat; unfiltered response includes all 10 properties and a per-flat summary row |
-| **WP2** Listing needs owner authority (built; `owner_consents`, e2e in `funnels-security` and `owner-portfolio` specs) | No listing can be published without a recorded rental authority | `rentalListingsRepository.ts` (`create`, `update`), owner listings route, admin listings route | API test: staff `PATCH status=published, verified=true` on a listing whose property has no `rental_authority` consent returns 409; with consent it returns 200. Owner submit records a consent row with text version |
-| **WP3** Editable property profile with history | Owner and assigned property manager update the same profile; owner sees who changed what | new `PATCH /api/properties/[id]`, `property_change_log`, owner portal and agent workspace forms | Agent edit of `area_sqft` shows on owner dashboard with "Updated by"; agent edit of `expected_rent` stays pending until owner confirms; tenant and unrelated owner get 403 |
-| **WP4** Many flats per owner | Add flats to an existing owner and one mandate for N flats | `onboardingRepository`, `agreementsRepository`, admin pipeline UI | Admin adds 3 flats to one lead; one agreement lists 3 flats; after sign + verified fee, 3 properties exist under one owner account with 3 checklists |
-| **WP5** Evidence-backed onboarding checklist | Checklist cannot close without evidence; ownership, ID, bank and authority items added | `onboardingRepository.completeTask`, `documentVault`, admin panel | Closing a `document` item without an uploaded file returns 400; property turns `active` only when all items have evidence |
-| **WP6** Co-owners and delegates | Joint owners and POA holders get access and sign | `agreement_signers`, `propertyAccess.ts`, activation | Mandate with 2 title holders stays `partially_signed` until both sign; delegate can view but cannot grant rental authority |
-| **WP7** Outbound prospecting | Staff log prospects and touches and convert to leads | new admin tab, `owner_prospects`, `prospect_touches` | Report shows per society: prospects, touches, leads, signed mandates; a `do_not_contact` prospect cannot receive a logged touch |
+| WP | Outcome | Main files | Done when (pass/fail) | Status |
+| --- | --- | --- | --- | --- |
+| **WP1** Dashboard scales per flat | An owner with many flats sees full history per flat | `operationsRepository.getOwnerDashboard`, `OwnerPortalClient.tsx` | Owner with 3 flats × 26 statements gets 24 per flat (the per-flat window), `?propertyId=X` returns only that flat, a flat the owner does not hold returns 403 | Built |
+| **WP2** Listing needs owner authority | No listing can be published without a recorded rental authority | `owner_consents`, `ownerConsentsRepository.ts`, owner and admin listings routes, `RentalsAndBookingsTab.tsx` | Staff publish without authority returns 409, weak evidence 400, with authority 200; owner submit without ticking the authority returns 400 and with it records a consent row with text version | Built |
+| **WP3** Editable property profile with history | Owner and assigned property manager update one profile; owner sees who changed what | `propertyProfileRepository.ts`, `PATCH /api/properties/[id]`, `property_change_log`, `PropertyProfileEditor.tsx` (owner portal and agent workspace) | Manager edit of carpet area applies with "Updated by"; manager edit of expected rent stays pending until the owner confirms; manager cannot confirm (403); unlinked agent gets 403; listing pre-fills rent, area and deposit from the profile | Built |
+| **WP4** Many flats per owner | One mandate for N flats with a carpet-area fee | `lead_flats`, `agreement_properties`, `leadFlatsRepository.ts`, `agreementsRepository.ts`, `onboardingRepository.convertLeadToOwner`, `LeadFlatsEditor.tsx` | 3 flats of 1000, 850 and 1200 sq ft give fees 3000, 2550 and 3600 and an agreement total of Rs. 9,150 with Schedule A; after signing and a verified fee, 3 properties exist under one owner with 21 checklist items; flats are frozen after conversion (409) | Built |
+| **WP5** Evidence-backed onboarding checklist | Checklist items close only with evidence | `onboardingRepository.completeTask`, `documentVault.ts` categories, `OnboardingTaskEvidence.tsx` | Closing an item with no evidence returns 400; document items need a vault file of the matching category on the same flat, photo items an inspection photo, note items at least 10 characters | Built |
+| **WP6** Co-owners and delegates | Joint owners sign; POA holders get access but cannot grant rental authority | `agreement_signers`, `stakeholdersRepository.ts`, `propertyAccess.ts`, stakeholders admin API | Mandate stays `partially_signed` with no payment until the co-owner signs; co-owners become `co_owner` stakeholders; a delegate is refused without a `power_of_attorney` document (400), can view the dashboard, and gets 403 on listing submit; delegate profile changes to commercial fields stay pending | Built |
+| **WP7** Outbound prospecting | Staff log prospects and touches and hand interested owners to the lead pipeline | `owner_prospects`, `prospect_touches`, `ownerProspectsRepository.ts`, `/api/admin/outreach/*`, `OwnerOutreachTab.tsx` | Duplicate phone 409; touch on a do-not-contact prospect 409; the 4th unanswered touch in 21 days pauses the prospect and a 5th returns 409 with the next allowed date; convert before interest 409; report per society returns prospects, touches, leads, signed mandates and both conversion rates | Built |
 
-Order: WP1 and WP2 (both done) (small, remove real risk today), then WP3 (unlocks listings), WP4, WP5, WP6, WP7.
+All seven are covered by `tests/e2e/owner-onboarding.spec.ts` (plus the authority checks in `funnels-security.spec.ts`). Not covered by e2e: the admin screens for flats, evidence upload, authority entry and outreach touches, and the agent workspace profile form; their API paths are covered.
+
 
 ### 5.1 Measures to watch once live
 
@@ -176,6 +177,6 @@ Renting starts only when a property has `rental_scope` on, an active `rental_aut
 
 Decided by the business owner on 19 December 2026:
 
-1. **Onboarding fee:** INR 3 per sq ft of the flat's carpet or built-up area, charged once per flat. WP4 computes it from `properties.area_sqft` (so the area must be recorded before the mandate is issued) and stores it per flat in `agreement_properties.fee_inr`. Which area basis (carpet or built-up) appears on the mandate is still to be confirmed.
+1. **Onboarding fee:** INR 3 per sq ft of the flat's **carpet area** (confirmed 19 December 2026), charged once per flat. WP4 takes the area from `lead_flats.carpet_area_sqft`, so the area must be recorded before the mandate is issued, and stores each flat's fee in `agreement_properties.fee_inr`. The rate is `RULE_ONBOARDING_FEE_PER_SQFT`.
 2. **Bulk quote approval limit for portfolio owners:** decided later. Until then every paid repair needs a per-quote approval, as the current agreement says (Rs. 0 threshold).
 3. **Signature method:** typed-name electronic acceptance, as today (name, timestamp, IP and document hash). WP6 keeps this method for co-owners. No Aadhaar eSign work is planned.

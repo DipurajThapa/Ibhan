@@ -775,6 +775,44 @@ export function applySchema(db: SqliteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_agreement_signers_agreement
       ON agreement_signers (agreement_id);
+
+    CREATE TABLE IF NOT EXISTS owner_prospects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      phone_tail TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL DEFAULT '',
+      society TEXT NOT NULL,
+      tower TEXT NOT NULL DEFAULT '',
+      units_estimate INTEGER NOT NULL DEFAULT 1,
+      source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      assigned_to TEXT NOT NULL DEFAULT '',
+      do_not_contact INTEGER NOT NULL DEFAULT 0,
+      do_not_contact_reason TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_owner_prospects_society
+      ON owner_prospects (society, status);
+
+    CREATE TABLE IF NOT EXISTS prospect_touches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      prospect_id INTEGER NOT NULL REFERENCES owner_prospects(id) ON DELETE CASCADE,
+      channel TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      next_touch_at TEXT NOT NULL DEFAULT '',
+      actor TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_prospect_touches_prospect
+      ON prospect_touches (prospect_id, created_at DESC);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");

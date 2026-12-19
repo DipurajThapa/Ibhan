@@ -482,4 +482,104 @@ test.describe.serial("Owner onboarding (IBHAN-02)", () => {
       ).status()
     ).toBe(409);
   });
+
+  // WP7: outbound prospecting with do-not-contact, cadence cap and a per-society funnel.
+  test("Owner outreach logs touches, respects do-not-contact and the cadence cap, and reports per society", async ({
+    browser,
+  }) => {
+    const request = shared.admin!;
+    const stamp = Date.now();
+    const society = `Outreach Heights ${stamp}`;
+    const tail = String(stamp).slice(-4);
+    const prospect = async (data: Record<string, unknown>) =>
+      request.post("/api/admin/outreach/prospects", { data: { society, source: "referral", ...data } });
+
+    // Validation and duplicate phone.
+    expect((await prospect({ fullName: "X", phone: "+91 98111 0" })).status()).toBe(400);
+    expect((await prospect({ fullName: "Bad Source", phone: `+91 98111 1${tail}`, source: "billboard" })).status()).toBe(400);
+    const keen = await prospect({ fullName: "Keen Owner", phone: `+91 98111 2${tail}`, email: `keen.${stamp}@example.com`, unitsEstimate: 3, tower: "B" });
+    expect(keen.status()).toBe(201);
+    const keenId = ((await keen.json()) as { prospect: { id: number } }).prospect.id;
+    expect((await prospect({ fullName: "Same Phone", phone: `98111 2${tail}` })).status()).toBe(409);
+    const quiet = await prospect({ fullName: "Quiet Owner", phone: `+91 98111 3${tail}`, source: "cold_call" });
+    const quietId = ((await quiet.json()) as { prospect: { id: number } }).prospect.id;
+    const busy = await prospect({ fullName: "Busy Owner", phone: `+91 98111 4${tail}`, source: "society_event" });
+    const busyId = ((await busy.json()) as { prospect: { id: number } }).prospect.id;
+
+    const touch = (id: number, outcome: string, channel = "call") =>
+      request.post(`/api/admin/outreach/prospects/${id}/touches`, { data: { channel, outcome, notes: "Synthetic touch" } });
+
+    // Converting before interest is refused; interest then conversion creates one owner lead.
+    expect((await request.post(`/api/admin/outreach/prospects/${keenId}/convert`)).status()).toBe(409);
+    expect((await touch(keenId, "bogus")).status()).toBe(400);
+    expect((await touch(keenId, "no_answer")).status()).toBe(201);
+    const interested = await touch(keenId, "meeting_booked", "whatsapp");
+    expect(((await interested.json()) as { prospect: { status: string } }).prospect.status).toBe("interested");
+    const conv = await request.post(`/api/admin/outreach/prospects/${keenId}/convert`);
+    expect(conv.status()).toBe(201);
+    const { leadId, prospect: converted } = (await conv.json()) as { leadId: number; prospect: { status: string; leadId: number } };
+    expect(converted).toMatchObject({ status: "converted", leadId });
+    expect((await request.post(`/api/admin/outreach/prospects/${keenId}/convert`)).status()).toBe(409);
+    expect((await touch(keenId, "spoke")).status()).toBe(409);
+
+    // Asked not to be contacted: the flag is set and no further touch or conversion is accepted.
+    expect((await touch(quietId, "asked_not_to_contact")).status()).toBe(201);
+    expect((await touch(quietId, "spoke")).status()).toBe(409);
+    expect((await request.post(`/api/admin/outreach/prospects/${quietId}/convert`)).status()).toBe(409);
+    expect(
+      (await request.patch(`/api/admin/outreach/prospects/${quietId}`, { data: { doNotContact: false } })).status()
+    ).toBe(400);
+
+    // Cadence cap: the fourth unanswered touch pauses the prospect; a fifth is refused with a date.
+    for (let i = 1; i <= 4; i += 1) expect((await touch(busyId, "no_answer")).status()).toBe(201);
+    const view = (await (await request.get(`/api/admin/outreach/prospects/${busyId}`)).json()) as {
+      prospect: { status: string; touchCount: number };
+      touches: unknown[];
+    };
+    expect(view.prospect).toMatchObject({ status: "paused", touchCount: 4 });
+    const fifth = await touch(busyId, "no_answer");
+    expect(fifth.status()).toBe(409);
+    expect(((await fifth.json()) as { error: string }).error).toMatch(/Next touch allowed from \d{4}-\d{2}-\d{2}/);
+
+    // The converted lead signs a mandate, which the society report counts.
+    const agr = await request.post("/api/admin/agreements", {
+      data: {
+        leadId,
+        templateType: "property_management",
+        customerName: "Keen Owner",
+        customerEmail: `keen.${stamp}@example.com`,
+        customerPhone: `+91 98111 2${tail}`,
+        propertySummary: `Flat in ${society}`,
+        monthlyFee: 2000,
+      },
+    });
+    expect(agr.status()).toBe(201);
+    const signToken = ((await agr.json()) as { agreement: { signToken: string } }).agreement.signToken;
+    expect(
+      (await request.post("/api/agreements/sign", { data: { token: signToken, signerName: "Keen Owner", consent: true } })).status()
+    ).toBe(200);
+
+    const { societies } = (await (await request.get("/api/admin/outreach/report")).json()) as {
+      societies: Array<Record<string, unknown>>;
+    };
+    expect(societies.find((r) => r.society === society)).toEqual({
+      society,
+      prospects: 3,
+      touches: 7,
+      leads: 1,
+      signedMandates: 1,
+      doNotContact: 1,
+      prospectToLeadPct: 33,
+      leadToMandatePct: 100,
+    });
+
+    // The staff console shows the same row.
+    const context = await browser.newContext({ storageState: await request.storageState() });
+    const page = await context.newPage();
+    await page.goto(`${BASE_URL}/admin`);
+    await page.getByTestId("admin-tab-outreach").click();
+    const row = page.getByTestId("outreach-society-report").getByRole("row", { name: new RegExp(society) });
+    await expect(row).toContainText("100%");
+    await context.close();
+  });
 });

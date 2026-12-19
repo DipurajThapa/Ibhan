@@ -58,6 +58,12 @@ export const BUSINESS_RULES = {
     feePerCarpetSqftInr: numEnv("RULE_ONBOARDING_FEE_PER_SQFT", 3),
   },
 
+  outreach: {
+    /** Owner prospects get at most this many logged touches inside the window, then they pause. */
+    maxTouchesInWindow: numEnv("RULE_OUTREACH_MAX_TOUCHES", 4),
+    touchWindowDays: numEnv("RULE_OUTREACH_WINDOW_DAYS", 21),
+  },
+
   automation: {
     /** L1: Automatically convert an owner lead once PM agreement is signed AND onboarding fee is verified. */
     autoConvertOwnerOnPaymentVerify: boolEnv("RULE_AUTO_CONVERT_ON_PAYMENT", true),
