@@ -4,30 +4,45 @@ import { readJson } from "@/lib/api/readJson";
 import { agreementsRepository } from "@/lib/repositories/agreementsRepository";
 import { NextResponse } from "next/server";
 
+/**
+ * Each signing link shows the agreement from its signer's point of view: a
+ * co-owner sees their own name and whether they have signed, plus how many
+ * signatures the agreement still needs.
+ */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const token = searchParams.get("token")?.trim() || "";
-  const agreement = agreementsRepository.getBySignToken(token);
-  if (!agreement) {
+  const resolved = agreementsRepository.resolveSignToken(token);
+  if (!resolved) {
     return NextResponse.json(
       { ok: false, error: "We could not find an agreement for this link." },
       { status: 404 }
     );
   }
+  const { agreement, signerId } = resolved;
+  const signers = agreementsRepository.listSigners(agreement.id);
+  const me = signerId === null ? null : signers.find((s) => s.id === signerId) ?? null;
+  const mySignedAt = me ? me.signedAt : agreement.signedAt;
+  const waitingFor =
+    (agreement.signedAt ? 0 : 1) + signers.filter((s) => !s.signedAt).length;
+  const viewerStatus =
+    agreement.status === "voided" ? "voided" : mySignedAt ? "signed" : "issued";
   return NextResponse.json({
     ok: true,
     agreement: {
       referenceId: agreement.referenceId,
       templateType: agreement.templateType,
       templateVersion: agreement.templateVersion,
-      customerName: agreement.customerName,
+      customerName: me ? me.fullName : agreement.customerName,
       propertySummary: agreement.propertySummary,
       monthlyFee: agreement.monthlyFee,
       renderedBody: agreement.renderedBody,
       documentHash: agreement.documentHash,
-      status: agreement.status,
-      signedByName: agreement.signedByName,
-      signedAt: agreement.signedAt,
+      status: viewerStatus,
+      agreementStatus: agreement.status,
+      waitingForSignatures: agreement.status === "voided" ? 0 : waitingFor,
+      signedByName: me ? me.fullName : agreement.signedByName,
+      signedAt: mySignedAt,
     },
   });
 }

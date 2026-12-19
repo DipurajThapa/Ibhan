@@ -3,7 +3,13 @@ import { SITE_CONFIG } from "@/config/site";
 import { generateReferenceId } from "@/lib/api/validation";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
 import { getDb } from "@/lib/db/client";
+import {
+  FLAT_SCOPE_LABELS,
+  type FlatScheduleRow,
+} from "@/lib/repositories/leadFlatsRepository";
 import { paymentsRepository, type PaymentRecord } from "@/lib/repositories/paymentsRepository";
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
+import { RENTAL_AUTHORITY_TEXT } from "@/lib/rules/rentalAuthority";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 
 export const AGREEMENT_TEMPLATE_TYPES = [
@@ -30,7 +36,9 @@ export interface AgreementRecord {
   documentHash: string;
   signToken: string;
   tokenExpiresAt: string;
-  status: "issued" | "signed" | "voided";
+  /** partially_signed: the primary owner signed but a co-owner has not yet. */
+  status: "issued" | "partially_signed" | "signed" | "voided";
+  onboardingFeeInr: number;
   signedByName: string;
   signedIp: string;
   signedAt: string;
@@ -45,6 +53,8 @@ function renderTemplate(input: {
   propertySummary: string;
   monthlyFee: number;
   securityDeposit: number;
+  coOwnerNames?: string[];
+  flatSchedule?: FlatScheduleRow[];
 }): string {
   const today = new Date().toISOString().slice(0, 10);
   if (input.templateType === "leave_and_license") {
@@ -69,27 +79,79 @@ function renderTemplate(input: {
     ].join("\n");
   }
 
+  const schedule = input.flatSchedule ?? [];
+  const coOwners = input.coOwnerNames ?? [];
+  if (schedule.length === 0 && coOwners.length === 0) {
+    return [
+      `IBHAN PROPERTY MANAGEMENT SERVICE AGREEMENT (v1.0)`,
+      `Reference: ${input.referenceId} | Date: ${today}`,
+      ``,
+      `1. Parties and Property`,
+      `Property Owner: ${input.customerName}`,
+      `Managed Property: ${input.propertySummary}`,
+      `Agreed Monthly Management Fee: Rs. ${input.monthlyFee.toLocaleString("en-IN")}`,
+      ``,
+      `2. Scope of Care`,
+      `Ibhan Property Management visits the property on the agreed schedule, airs rooms, checks plumbing and monsoon dampness, records electricity meter readings, sends dated photo reports, and coordinates with the society office.`,
+      ``,
+      `3. Repairs and Written Approvals (Rs. 0 Threshold)`,
+      `Ibhan obtains an itemised written quote before any paid repair starts. No paid repair work begins without your explicit written approval, except emergency water or power shut-off to prevent immediate damage.`,
+      ``,
+      `4. Keys, Payments, and Cancellation`,
+      `Keys are held in Joka with a logged custody record. Rental income is paid directly by the tenant to your bank or NRO account. Either party may end this service with 30 days written notice.`,
+      ``,
+      `5. Electronic Acceptance`,
+      `By typing your full name and confirming below, you authorise Ibhan Property Management to initiate onboarding once your agreement and onboarding fee are verified.`,
+    ].join("\n");
+  }
+
+  // v1.1: several flats and/or several title holders in one mandate.
+  const rate = BUSINESS_RULES.onboarding.feePerCarpetSqftInr;
+  const totalFee = schedule.reduce((sum, row) => sum + row.feeInr, 0);
+  const rentalFlats = schedule.filter((row) => row.scope !== "care");
+  const owners = [input.customerName, ...coOwners];
   return [
-    `IBHAN PROPERTY MANAGEMENT SERVICE AGREEMENT (v1.0)`,
+    `IBHAN PROPERTY MANAGEMENT SERVICE AGREEMENT (v1.1)`,
     `Reference: ${input.referenceId} | Date: ${today}`,
     ``,
     `1. Parties and Property`,
-    `Property Owner: ${input.customerName}`,
-    `Managed Property: ${input.propertySummary}`,
-    `Agreed Monthly Management Fee: Rs. ${input.monthlyFee.toLocaleString("en-IN")}`,
+    `Property Owner${owners.length > 1 ? "s" : ""}: ${owners.join(", ")}`,
+    owners.length > 1
+      ? `This agreement takes effect only when every owner named above has signed it.`
+      : ``,
+    schedule.length === 0 ? `Managed Property: ${input.propertySummary}` : `Managed Properties (Schedule A below)`,
+    `Agreed Monthly Management Fee: Rs. ${input.monthlyFee.toLocaleString("en-IN")} per flat`,
     ``,
+    ...(schedule.length > 0
+      ? [
+          `Schedule A: Flats, Scope and One-time Onboarding Fee (Rs. ${rate} per sq ft of carpet area)`,
+          ...schedule.map(
+            (row, i) =>
+              `${i + 1}. ${row.label} | ${FLAT_SCOPE_LABELS[row.scope]} | ${row.carpetAreaSqft.toLocaleString("en-IN")} sq ft carpet | Rs. ${row.feeInr.toLocaleString("en-IN")}`
+          ),
+          `Total one-time onboarding fee: Rs. ${totalFee.toLocaleString("en-IN")}`,
+          ``,
+        ]
+      : []),
     `2. Scope of Care`,
-    `Ibhan Property Management visits the property on the agreed schedule, airs rooms, checks plumbing and monsoon dampness, records electricity meter readings, sends dated photo reports, and coordinates with the society office.`,
+    `Ibhan Property Management visits each flat on the agreed schedule, airs rooms, checks plumbing and monsoon dampness, records electricity meter readings, sends dated photo reports, and coordinates with the society office.`,
     ``,
     `3. Repairs and Written Approvals (Rs. 0 Threshold)`,
     `Ibhan obtains an itemised written quote before any paid repair starts. No paid repair work begins without your explicit written approval, except emergency water or power shut-off to prevent immediate damage.`,
     ``,
-    `4. Keys, Payments, and Cancellation`,
-    `Keys are held in Joka with a logged custody record. Rental income is paid directly by the tenant to your bank or NRO account. Either party may end this service with 30 days written notice.`,
+    `4. Authority to Rent`,
+    rentalFlats.length > 0
+      ? `For the flats marked rental management in Schedule A: ${RENTAL_AUTHORITY_TEXT}`
+      : `This agreement gives no authority to rent any flat. Renting needs a separate written authority from the owner.`,
     ``,
-    `5. Electronic Acceptance`,
-    `By typing your full name and confirming below, you authorise Ibhan Property Management to initiate onboarding once your agreement and onboarding fee are verified.`,
-  ].join("\n");
+    `5. Keys, Payments, and Cancellation`,
+    `Keys are held in Joka with a logged custody record. Rental income is paid directly by the tenant to the owner's verified bank or NRO account. Either party may end this service with 30 days written notice. The onboarding fee is payable once per flat and is not a deposit.`,
+    ``,
+    `6. Electronic Acceptance`,
+    `By typing your full name and confirming below, you authorise Ibhan Property Management to initiate onboarding once every owner has signed and the onboarding fee is verified.`,
+  ]
+    .filter((line, i, arr) => !(line === `` && arr[i - 1] === ``))
+    .join("\n");
 }
 
 function mapRow(row: Record<string, unknown>): AgreementRecord {
@@ -112,6 +174,7 @@ function mapRow(row: Record<string, unknown>): AgreementRecord {
     signToken: String(row.sign_token),
     tokenExpiresAt: String(row.token_expires_at || ""),
     status: String(row.status) as AgreementRecord["status"],
+    onboardingFeeInr: Number(row.onboarding_fee_inr || 0),
     signedByName: String(row.signed_by_name || ""),
     signedIp: String(row.signed_ip || ""),
     signedAt: String(row.signed_at || ""),
@@ -133,6 +196,10 @@ export const agreementsRepository = {
     monthlyFee: number;
     securityDeposit?: number;
     actorEmail: string;
+    /** Property management only: flats and fees frozen into the mandate. */
+    flatSchedule?: FlatScheduleRow[];
+    /** Property management only: other title holders who must also sign. */
+    coOwners?: Array<{ fullName: string; email: string; phone?: string }>;
   }): AgreementRecord {
     const db = getDb();
     const nowIso = new Date().toISOString();
@@ -173,14 +240,14 @@ export const agreementsRepository = {
       const priorIssued = db
         .prepare(
           `SELECT id, reference_id FROM agreements
-           WHERE lead_id = ? AND template_type = ? AND status = 'issued'`
+           WHERE lead_id = ? AND template_type = ? AND status IN ('issued', 'partially_signed')`
         )
         .all(input.leadId, input.templateType) as Array<{ id: number; reference_id: string }>;
       if (priorIssued.length > 0) {
         db.prepare(
           `UPDATE agreements
            SET status = 'voided', updated_at = ?
-           WHERE lead_id = ? AND template_type = ? AND status = 'issued'`
+           WHERE lead_id = ? AND template_type = ? AND status IN ('issued', 'partially_signed')`
         ).run(nowIso, input.leadId, input.templateType);
         const cancelJobStmt = db.prepare(
           `UPDATE automation_jobs
@@ -193,6 +260,18 @@ export const agreementsRepository = {
       }
     }
 
+    const isPm = input.templateType === "property_management";
+    const flatSchedule = isPm ? input.flatSchedule ?? [] : [];
+    const coOwners = isPm
+      ? (input.coOwners ?? [])
+          .map((c) => ({
+            fullName: c.fullName.trim().slice(0, 120),
+            email: c.email.trim().toLowerCase().slice(0, 160),
+            phone: (c.phone || "").trim().slice(0, 40),
+          }))
+          .filter((c) => c.fullName && c.email)
+      : [];
+    const onboardingFeeInr = flatSchedule.reduce((sum, row) => sum + row.feeInr, 0);
     const renderedBody = renderTemplate({
       templateType: input.templateType,
       referenceId,
@@ -200,6 +279,8 @@ export const agreementsRepository = {
       propertySummary: input.propertySummary.trim(),
       monthlyFee: resolvedMonthly,
       securityDeposit: resolvedDeposit,
+      coOwnerNames: coOwners.map((c) => c.fullName),
+      flatSchedule,
     });
     const documentHash = createHash("sha256").update(renderedBody).digest("hex");
 
@@ -209,8 +290,8 @@ export const agreementsRepository = {
            reference_id, lead_id, property_id, application_id, template_type, template_version,
            customer_name, customer_email, customer_phone, property_summary,
            monthly_fee, security_deposit, rendered_body, document_hash, sign_token, token_expires_at, status,
-           signed_by_name, signed_ip, signed_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, 'v1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?)`
+           signed_by_name, signed_ip, signed_at, created_at, updated_at, onboarding_fee_inr
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?, ?)`
       )
       .run(
         referenceId,
@@ -218,6 +299,7 @@ export const agreementsRepository = {
         input.propertyId ?? null,
         resolvedApplicationId,
         input.templateType,
+        flatSchedule.length || coOwners.length ? "v1.1" : "v1.0",
         input.customerName.trim().slice(0, 120),
         (input.customerEmail || "").trim().toLowerCase().slice(0, 160),
         input.customerPhone.trim().slice(0, 40),
@@ -229,14 +311,49 @@ export const agreementsRepository = {
         signToken,
         tokenExpiresAt,
         nowIso,
-        nowIso
+        nowIso,
+        onboardingFeeInr
       );
+    const agreementId = Number(info.lastInsertRowid);
+
+    const insertFlat = db.prepare(
+      `INSERT INTO agreement_properties (agreement_id, lead_flat_id, flat_label, scope, carpet_area_sqft, fee_inr)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    for (const row of flatSchedule) {
+      insertFlat.run(agreementId, row.leadFlatId, row.label, row.scope, row.carpetAreaSqft, row.feeInr);
+    }
+    const insertSigner = db.prepare(
+      `INSERT INTO agreement_signers (agreement_id, full_name, email, phone, signer_role, sign_token, created_at)
+       VALUES (?, ?, ?, ?, 'co_owner', ?, ?)`
+    );
+    for (const coOwner of coOwners) {
+      const coToken = randomBytes(24).toString("hex");
+      insertSigner.run(agreementId, coOwner.fullName, coOwner.email, coOwner.phone, coToken, nowIso);
+      enqueueAutomationJob({
+        idempotencyKey: `agr-issue:${referenceId}:${coOwner.email}`,
+        eventType: "agreement_issued",
+        entityId: referenceId,
+        channel: "email",
+        recipient: coOwner.email,
+        payload: {
+          subject: `Your Ibhan agreement is ready to review (${referenceId})`,
+          text: [
+            `Hello ${coOwner.fullName},`,
+            `${input.customerName.trim()} has asked Ibhan to manage a flat you own jointly. As a co-owner, your signature is needed too.`,
+            `Review and sign securely here: ${SITE_CONFIG.siteUrl}/agreements/sign/${encodeURIComponent(coToken)}`,
+            `Warm regards,`,
+            SITE_CONFIG.brandName,
+          ].join("\n"),
+        },
+      });
+    }
 
     recordSecurityEvent({
       eventType: "admin_mutation",
       actor: input.actorEmail,
       target: `agreement:${referenceId}`,
-      details: `Issued ${input.templateType} v1.0 (hash ${documentHash.slice(0, 12)})`,
+      details: `Issued ${input.templateType} (hash ${documentHash.slice(0, 12)}, ${flatSchedule.length} flat(s), ${coOwners.length} co-owner(s))`,
     });
 
     if (input.leadId) {
@@ -280,7 +397,60 @@ export const agreementsRepository = {
       });
     }
 
-    return this.getById(Number(info.lastInsertRowid))!;
+    return this.getById(agreementId)!;
+  },
+
+  listFlats(agreementId: number) {
+    return getDb()
+      .prepare("SELECT * FROM agreement_properties WHERE agreement_id = ? ORDER BY id ASC")
+      .all(agreementId)
+      .map((r) => ({
+        leadFlatId: r.lead_flat_id ? Number(r.lead_flat_id) : null,
+        label: String(r.flat_label),
+        scope: String(r.scope),
+        carpetAreaSqft: Number(r.carpet_area_sqft),
+        feeInr: Number(r.fee_inr),
+      }));
+  },
+
+  listSigners(agreementId: number) {
+    return getDb()
+      .prepare("SELECT * FROM agreement_signers WHERE agreement_id = ? ORDER BY id ASC")
+      .all(agreementId)
+      .map((r) => ({
+        id: Number(r.id),
+        fullName: String(r.full_name),
+        email: String(r.email),
+        phone: String(r.phone || ""),
+        signedAt: String(r.signed_at || ""),
+      }));
+  },
+
+  /** Staff view: co-owner signing links, which staff may share like the primary link. */
+  listSignersForStaff(agreementId: number) {
+    return getDb()
+      .prepare("SELECT id, full_name, email, sign_token, signed_at FROM agreement_signers WHERE agreement_id = ? ORDER BY id ASC")
+      .all(agreementId)
+      .map((r) => ({
+        id: Number(r.id),
+        fullName: String(r.full_name),
+        email: String(r.email),
+        signToken: String(r.sign_token),
+        signedAt: String(r.signed_at || ""),
+      }));
+  },
+
+  /** Finds the agreement for a primary or co-owner signing link. */
+  resolveSignToken(token: string): { agreement: AgreementRecord; signerId: number | null } | null {
+    const primary = this.getBySignToken(token);
+    if (primary) return { agreement: primary, signerId: null };
+    if (!token.trim()) return null;
+    const row = getDb()
+      .prepare("SELECT id, agreement_id FROM agreement_signers WHERE sign_token = ? LIMIT 1")
+      .get(token.trim());
+    if (!row) return null;
+    const agreement = this.getById(Number(row.agreement_id));
+    return agreement ? { agreement, signerId: Number(row.id) } : null;
   },
 
   getById(id: number): AgreementRecord | null {
@@ -313,23 +483,27 @@ export const agreementsRepository = {
   ):
     | { ok: true; agreement: AgreementRecord; payment: PaymentRecord | null }
     | { ok: false; error: string } {
-    const existing = this.getBySignToken(token);
-    if (!existing) {
+    const resolved = this.resolveSignToken(token);
+    if (!resolved) {
       return { ok: false, error: "We could not find an agreement for this link." };
     }
+    const existing = resolved.agreement;
     if (existing.status === "voided") {
       return { ok: false, error: "This agreement is no longer active." };
     }
-    if (existing.status === "signed") {
-      const db = getDb();
+    const db = getDb();
+    const latestPayment = () => {
       const payRow = db
         .prepare("SELECT id FROM payments WHERE agreement_id = ? ORDER BY id DESC LIMIT 1")
         .get(existing.id);
-      return {
-        ok: true,
-        agreement: existing,
-        payment: payRow ? paymentsRepository.getById(Number(payRow.id)) : null,
-      };
+      return payRow ? paymentsRepository.getById(Number(payRow.id)) : null;
+    };
+    const alreadySigned =
+      resolved.signerId === null
+        ? Boolean(existing.signedAt)
+        : Boolean(db.prepare("SELECT signed_at FROM agreement_signers WHERE id = ?").get(resolved.signerId)?.signed_at);
+    if (existing.status === "signed" || alreadySigned) {
+      return { ok: true, agreement: existing, payment: latestPayment() };
     }
 
     const nowIso = new Date().toISOString();
@@ -346,12 +520,30 @@ export const agreementsRepository = {
       return { ok: false, error: "Please type your full name to sign the agreement." };
     }
 
-    const db = getDb();
-    db.prepare(
-      `UPDATE agreements
-       SET status = 'signed', signed_by_name = ?, signed_ip = ?, signed_at = ?, updated_at = ?
-       WHERE id = ?`
-    ).run(cleanSigner.slice(0, 120), signedIp.slice(0, 64), nowIso, nowIso, existing.id);
+    if (resolved.signerId === null) {
+      db.prepare(
+        `UPDATE agreements SET signed_by_name = ?, signed_ip = ?, signed_at = ?, updated_at = ? WHERE id = ?`
+      ).run(cleanSigner.slice(0, 120), signedIp.slice(0, 64), nowIso, nowIso, existing.id);
+    } else {
+      db.prepare(
+        `UPDATE agreement_signers SET signed_name = ?, signed_ip = ?, signed_at = ? WHERE id = ?`
+      ).run(cleanSigner.slice(0, 120), signedIp.slice(0, 64), nowIso, resolved.signerId);
+    }
+
+    const primarySigned = Boolean(
+      db.prepare("SELECT signed_at FROM agreements WHERE id = ?").get(existing.id)?.signed_at
+    );
+    const unsignedCoOwners = Number(
+      db
+        .prepare("SELECT COUNT(*) AS n FROM agreement_signers WHERE agreement_id = ? AND signed_at = ''")
+        .get(existing.id)?.n || 0
+    );
+    const fullySigned = primarySigned && unsignedCoOwners === 0;
+    db.prepare("UPDATE agreements SET status = ?, updated_at = ? WHERE id = ?").run(
+      fullySigned ? "signed" : "partially_signed",
+      nowIso,
+      existing.id
+    );
 
     if (existing.leadId) {
       db.prepare(
@@ -359,10 +551,16 @@ export const agreementsRepository = {
          VALUES (?, 'customer:sign', 'agreement_signed', ?, ?, ?)`
       ).run(
         existing.leadId,
-        `Agreement ${existing.referenceId} digitally signed by ${cleanSigner}`,
+        fullySigned
+          ? `Agreement ${existing.referenceId} digitally signed by ${cleanSigner}`
+          : `Agreement ${existing.referenceId} signed by ${cleanSigner}; waiting for ${unsignedCoOwners + (primarySigned ? 0 : 1)} more signature(s)`,
         JSON.stringify({ documentHash: existing.documentHash, signedAt: nowIso }),
         nowIso
       );
+    }
+
+    if (!fullySigned) {
+      return { ok: true, agreement: this.getById(existing.id)!, payment: null };
     }
 
     const paymentAmount =
@@ -370,7 +568,9 @@ export const agreementsRepository = {
         ? existing.securityDeposit > 0
           ? existing.securityDeposit
           : existing.monthlyFee
-        : existing.monthlyFee;
+        : existing.onboardingFeeInr > 0
+          ? existing.onboardingFeeInr
+          : existing.monthlyFee;
 
     const payment =
       paymentAmount > 0

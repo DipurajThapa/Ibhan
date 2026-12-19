@@ -6,6 +6,7 @@ import {
   agreementsRepository,
   type AgreementTemplateType,
 } from "@/lib/repositories/agreementsRepository";
+import { leadFlatsRepository } from "@/lib/repositories/leadFlatsRepository";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       propertySummary?: string;
       monthlyFee?: number;
       securityDeposit?: number;
+      coOwners?: Array<{ fullName?: string; email?: string; phone?: string }>;
     };
 
     const templateType = body.templateType || "property_management";
@@ -76,6 +78,26 @@ export async function POST(request: Request) {
       );
     }
 
+    // Property management mandate: flats listed on the lead are frozen into a fee schedule,
+    // and every named co-owner must sign before it takes effect.
+    const flatSchedule =
+      templateType === "property_management" && body.leadId
+        ? leadFlatsRepository.schedule(Number(body.leadId))
+        : [];
+    const rawCoOwners = templateType === "property_management" && Array.isArray(body.coOwners) ? body.coOwners : [];
+    const coOwners: Array<{ fullName: string; email: string; phone: string }> = [];
+    for (const c of rawCoOwners.slice(0, 6)) {
+      const fullName = String(c?.fullName || "").trim();
+      const email = String(c?.email || "").trim().toLowerCase();
+      if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return NextResponse.json(
+          { ok: false, error: "Each co-owner needs a full name and a valid email address." },
+          { status: 400 }
+        );
+      }
+      coOwners.push({ fullName, email, phone: String(c?.phone || "").trim() });
+    }
+
     const agreement = inTransaction(() => agreementsRepository.issueAgreement({
       leadId: body.leadId ? Number(body.leadId) : null,
       propertyId: body.propertyId ? Number(body.propertyId) : null,
@@ -89,9 +111,19 @@ export async function POST(request: Request) {
       securityDeposit:
         body.securityDeposit !== undefined ? Number(body.securityDeposit) : undefined,
       actorEmail: auth.user.email,
+      flatSchedule,
+      coOwners,
     }));
 
-    return NextResponse.json({ ok: true, agreement }, { status: 201 });
+    return NextResponse.json(
+      {
+        ok: true,
+        agreement,
+        flats: agreementsRepository.listFlats(agreement.id),
+        signers: agreementsRepository.listSignersForStaff(agreement.id),
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Failed to issue agreement:", error);
     return NextResponse.json({ ok: false, error: "Could not issue agreement." }, { status: 500 });

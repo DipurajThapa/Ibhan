@@ -53,6 +53,11 @@ export const BUSINESS_RULES = {
     secondaryCorridors: ["joka", "diamond park"],
   },
 
+  onboarding: {
+    /** One-time owner onboarding fee per flat, in rupees per sq ft of carpet area (decided 19 Dec 2026). */
+    feePerCarpetSqftInr: numEnv("RULE_ONBOARDING_FEE_PER_SQFT", 3),
+  },
+
   automation: {
     /** L1: Automatically convert an owner lead once PM agreement is signed AND onboarding fee is verified. */
     autoConvertOwnerOnPaymentVerify: boolEnv("RULE_AUTO_CONVERT_ON_PAYMENT", true),

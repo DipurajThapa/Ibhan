@@ -730,6 +730,51 @@ export function applySchema(db: SqliteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_property_change_log_property
       ON property_change_log (property_id, status, id DESC);
+
+    CREATE TABLE IF NOT EXISTS lead_flats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      society TEXT NOT NULL,
+      unit_number TEXT NOT NULL,
+      floor TEXT NOT NULL DEFAULT '',
+      configuration TEXT NOT NULL DEFAULT '',
+      carpet_area_sqft INTEGER NOT NULL DEFAULT 0,
+      scope TEXT NOT NULL DEFAULT 'care',
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_lead_flats_lead ON lead_flats (lead_id);
+
+    CREATE TABLE IF NOT EXISTS agreement_properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agreement_id INTEGER NOT NULL REFERENCES agreements(id) ON DELETE CASCADE,
+      lead_flat_id INTEGER REFERENCES lead_flats(id) ON DELETE SET NULL,
+      flat_label TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      carpet_area_sqft INTEGER NOT NULL,
+      fee_inr INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agreement_properties_agreement
+      ON agreement_properties (agreement_id);
+
+    CREATE TABLE IF NOT EXISTS agreement_signers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agreement_id INTEGER NOT NULL REFERENCES agreements(id) ON DELETE CASCADE,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      signer_role TEXT NOT NULL DEFAULT 'co_owner',
+      sign_token TEXT NOT NULL UNIQUE,
+      signed_name TEXT NOT NULL DEFAULT '',
+      signed_ip TEXT NOT NULL DEFAULT '',
+      signed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agreement_signers_agreement
+      ON agreement_signers (agreement_id);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -798,6 +843,13 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "properties", "available_from", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "properties", "rental_scope", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "properties", "profile_completed_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "agreements", "onboarding_fee_inr", "INTEGER NOT NULL DEFAULT 0");
+  // IBHAN-02 WP5: a checklist item closes only with the evidence it asks for.
+  ensureColumn(db, "onboarding_tasks", "task_key", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "onboarding_tasks", "required_evidence", "TEXT NOT NULL DEFAULT 'note'");
+  ensureColumn(db, "onboarding_tasks", "evidence_category", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "onboarding_tasks", "evidence_document_id", "INTEGER");
+  ensureColumn(db, "onboarding_tasks", "evidence_note", "TEXT NOT NULL DEFAULT ''");
 
   // Scrub any legacy private bearer paths accidentally recorded prior to publicPath guard
   db.exec(`

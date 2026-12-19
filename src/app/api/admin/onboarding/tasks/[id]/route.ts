@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/api/readJson";
 import { requireAdminMutationApi } from "@/lib/auth/session";
 import { onboardingRepository } from "@/lib/repositories/onboardingRepository";
 import { NextResponse } from "next/server";
@@ -15,9 +16,13 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Invalid task ID." }, { status: 400 });
   }
 
-  const updated = onboardingRepository.completeTask(taskId, auth.user.email);
-  if (!updated) {
-    return NextResponse.json({ ok: false, error: "Onboarding task not found." }, { status: 404 });
+  const body = (await readJson(request)) as { documentId?: number; note?: string };
+  const result = onboardingRepository.completeTask(taskId, auth.user.email, {
+    documentId: body.documentId ? Number(body.documentId) : undefined,
+    note: typeof body.note === "string" ? body.note : undefined,
+  });
+  if (!result.ok) {
+    return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
   }
-  return NextResponse.json({ ok: true, ...updated });
+  return NextResponse.json(result);
 }

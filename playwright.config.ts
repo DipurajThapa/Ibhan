@@ -36,6 +36,10 @@ export default defineConfig({
       IBHAN_UPI_VPA: "synthetic@invalid",
       IBHAN_DEMO_SEED: "true",
       CRON_SECRET: "",
+      // Lets a spec act as visitors from different addresses (X-Forwarded-For), so
+      // per-address sign-in limits apply per simulated person rather than to the
+      // whole suite. Requests without the header still share one bucket.
+      TRUSTED_PROXY_HOPS: "1",
     },
     timeout: 120000,
   },

@@ -334,13 +334,32 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     const convJson = (await convRes.json()) as {
       propertyId: number;
       initialPassword: string;
-      tasks: Array<{ id: number }>;
+      tasks: Array<{ id: number; requiredEvidence: string; evidenceCategory: string }>;
     };
-    expect(convJson.tasks.length).toBeGreaterThanOrEqual(4);
+    expect(convJson.tasks.length).toBeGreaterThanOrEqual(7);
 
+    // Checklist items close only with evidence (WP5): a bare click is refused.
+    expect((await request.patch(`/api/admin/onboarding/tasks/${convJson.tasks[0].id}`)).status()).toBe(400);
     let activated = false;
     for (const task of convJson.tasks) {
-      const doneRes = await request.patch(`/api/admin/onboarding/tasks/${task.id}`);
+      let data: { documentId?: number; note?: string } = { note: "Synthetic welcome pack emailed" };
+      if (task.requiredEvidence !== "note") {
+        const up = await request.post("/api/documents", {
+          data: {
+            propertyId: convJson.propertyId,
+            category: task.evidenceCategory,
+            displayName: `${task.evidenceCategory}.pdf`,
+            mimeType: task.requiredEvidence === "photo" ? "image/png" : "application/pdf",
+            contentBase64: (task.requiredEvidence === "photo"
+              ? Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("synthetic")])
+              : Buffer.from("%PDF-1.4 synthetic")
+            ).toString("base64"),
+          },
+        });
+        expect(up.status(), `upload ${task.evidenceCategory}`).toBe(201);
+        data = { documentId: ((await up.json()) as { document: { id: number } }).document.id };
+      }
+      const doneRes = await request.patch(`/api/admin/onboarding/tasks/${task.id}`, { data });
       expect(doneRes.status()).toBe(200);
       const doneJson = (await doneRes.json()) as { propertyActivated: boolean };
       if (doneJson.propertyActivated) activated = true;

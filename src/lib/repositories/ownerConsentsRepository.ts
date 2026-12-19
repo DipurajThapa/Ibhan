@@ -15,6 +15,14 @@ export type RentalAuthorityInput =
       ip: string;
     }
   | {
+      source: "mandate";
+      agreementReference: string;
+      ownerUserId: number;
+      ownerName: string;
+      propertyId: number;
+      recordedBy: string;
+    }
+  | {
       source: "staff_record";
       grantedByName: string;
       evidenceNote: string;
@@ -57,7 +65,17 @@ export const ownerConsentsRepository = {
             evidence: "Accepted in the owner portal",
             ip: input.ip,
           }
-        : {
+        : input.source === "mandate"
+          ? {
+              propertyId: input.propertyId,
+              listingId: null,
+              userId: input.ownerUserId,
+              name: input.ownerName,
+              recordedBy: input.recordedBy,
+              evidence: `Signed property management agreement ${input.agreementReference}`,
+              ip: "",
+            }
+          : {
             propertyId: input.propertyId ?? null,
             listingId: input.listingId,
             userId: null,
@@ -87,10 +105,22 @@ export const ownerConsentsRepository = {
     recordSecurityEvent({
       eventType: "admin_mutation",
       actor: row.recordedBy,
-      target: `rental_authority:listing_${row.listingId}`,
+      target: row.listingId ? `rental_authority:listing_${row.listingId}` : `rental_authority:property_${row.propertyId}`,
       details: `Rental authority (${RENTAL_AUTHORITY_TEXT_VERSION}) recorded for ${row.name}`,
     });
     return Number(info.lastInsertRowid);
+  },
+
+  /** True when the flat itself has authority to rent that was not withdrawn. */
+  hasActiveRentalAuthorityForProperty(propertyId: number): boolean {
+    return Boolean(
+      getDb()
+        .prepare(
+          `SELECT 1 FROM owner_consents
+           WHERE consent_type = 'rental_authority' AND withdrawn_at = '' AND property_id = ? LIMIT 1`
+        )
+        .get(propertyId)
+    );
   },
 
   /** True when the listing, or the property it belongs to, has authority that was not withdrawn. */

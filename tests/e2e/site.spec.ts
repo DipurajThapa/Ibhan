@@ -532,7 +532,11 @@ test.describe("Ibhan Property Management — Editorial Design, Blog CMS, CRM & A
       data: { email: "admin@ibhan.in", password: process.env.ADMIN_PASSWORD },
     })).status()).toBe(200);
     const { agents } = await (await request.get("/api/admin/agents")).json();
-    const coordinator = agents.find((agent: { role: string }) => agent.role === "agent")?.fullName;
+    // Leads are spread across active coordinators by open load, so any of them may be named.
+    const coordinatorNames = agents
+      .filter((agent: { role: string }) => agent.role === "agent")
+      .map((agent: { fullName: string }) => agent.fullName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const coordinator = coordinatorNames.length ? new RegExp(coordinatorNames.join("|")) : undefined;
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1. Vacant flat on /property-management from a number outside India => high priority

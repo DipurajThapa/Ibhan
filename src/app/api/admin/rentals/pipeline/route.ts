@@ -97,7 +97,7 @@ export async function GET() {
 
   const onboardingTasks = db
     .prepare(
-      `SELECT ot.id, ot.property_id, ot.title, ot.status, p.code AS property_code, p.society
+      `SELECT ot.id, ot.property_id, ot.title, ot.status, ot.required_evidence, ot.evidence_category, p.code AS property_code, p.society
        FROM onboarding_tasks ot
        JOIN properties p ON p.id = ot.property_id
        ORDER BY ot.status = 'pending' DESC, ot.id DESC LIMIT 50`

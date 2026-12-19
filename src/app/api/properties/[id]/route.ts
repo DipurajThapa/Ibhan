@@ -5,6 +5,7 @@ import {
   propertyProfileRepository,
   resolveProfileActor,
 } from "@/lib/repositories/propertyProfileRepository";
+import { ownerConsentsRepository } from "@/lib/repositories/ownerConsentsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { verifySameOrigin } from "@/lib/security/csrf";
 import { NextResponse } from "next/server";
@@ -46,6 +47,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     actor: r.actor,
     profile,
     missingFields: missingProfileFields(profile),
+    rentalAuthorityRecorded: ownerConsentsRepository.hasActiveRentalAuthorityForProperty(r.propertyId),
     changes: propertyProfileRepository.listChanges(r.propertyId),
   });
 }
