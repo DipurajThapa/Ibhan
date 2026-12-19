@@ -5,6 +5,15 @@ import { getDb, inTransaction } from "@/lib/db/client";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { listAccessiblePropertyIds } from "@/lib/security/propertyAccess";
 
+/** Rows of history the owner dashboard returns for each flat. */
+export const OWNER_DASHBOARD_PER_FLAT = {
+  inspections: 12,
+  approvals: 20,
+  statements: 24,
+  agreements: 10,
+  payments: 10,
+} as const;
+
 export interface InspectionRecord {
   id: number;
   propertyId: number;
@@ -327,13 +336,23 @@ export const operationsRepository = {
     };
   },
 
-  getOwnerDashboard(user: AuthUser) {
+  /**
+   * Owner dashboard. History limits apply per flat, not across the whole
+   * portfolio, so an owner with ten flats sees the same depth for each flat as
+   * an owner with one. Pending quote approvals are always returned first.
+   * Pass `propertyId` to narrow to one flat; callers must check access first.
+   */
+  getOwnerDashboard(user: AuthUser, options: { propertyId?: number } = {}) {
     const db = getDb();
     const accessible = listAccessiblePropertyIds(user);
+    const scope: number[] | "all" = options.propertyId
+      ? [options.propertyId]
+      : accessible;
 
-    if (accessible !== "all" && accessible.length === 0) {
+    if (scope !== "all" && scope.length === 0) {
       return {
         properties: [],
+        summaries: [],
         inspections: [],
         approvals: [],
         statements: [],
@@ -342,48 +361,85 @@ export const operationsRepository = {
       };
     }
 
-    const filterClause =
-      accessible === "all"
-        ? ""
-        : `WHERE property_id IN (${accessible.map(() => "?").join(",")})`;
-    const propClause =
-      accessible === "all"
-        ? ""
-        : `WHERE id IN (${accessible.map(() => "?").join(",")})`;
-    const params = accessible === "all" ? [] : accessible;
+    const placeholders = scope === "all" ? "" : scope.map(() => "?").join(",");
+    const where = (column: string) =>
+      scope === "all" ? "" : `WHERE ${column} IN (${placeholders})`;
+    const params = scope === "all" ? [] : scope;
+
+    // Staff (scope "all") keep a global cap; owners get a per-flat window.
+    const latest = (table: string, columns: string, orderBy: string, perFlat: number, globalCap: number) => {
+      const sql =
+        scope === "all"
+          ? `SELECT ${columns} FROM ${table} ORDER BY ${orderBy} LIMIT ${globalCap}`
+          : `SELECT ${columns} FROM (
+               SELECT ${columns}, ROW_NUMBER() OVER (PARTITION BY property_id ORDER BY ${orderBy}) AS flat_rank
+               FROM ${table} ${where("property_id")}
+             ) WHERE flat_rank <= ${perFlat} ORDER BY ${orderBy}`;
+      return db.prepare(sql).all(...params);
+    };
 
     const properties = db
-      .prepare(`SELECT * FROM properties ${propClause} ORDER BY id DESC`)
+      .prepare(`SELECT * FROM properties ${where("id")} ORDER BY id DESC`)
       .all(...params);
-    const inspections = db
-      .prepare(
-        `SELECT * FROM inspections ${filterClause} ORDER BY visit_date DESC, id DESC LIMIT 30`
-      )
-      .all(...params);
-    const approvals = db
-      .prepare(
-        `SELECT * FROM owner_approvals ${filterClause} ORDER BY id DESC LIMIT 30`
-      )
-      .all(...params);
-    const statements = db
-      .prepare(
-        `SELECT * FROM monthly_statements ${filterClause} ORDER BY period_month DESC LIMIT 24`
-      )
-      .all(...params);
-    const agreements = db
-      .prepare(
-        `SELECT id, reference_id, property_id, template_type, property_summary, monthly_fee, status, signed_at
-         FROM agreements ${filterClause} ORDER BY id DESC LIMIT 20`
-      )
-      .all(...params);
-    const payments = db
-      .prepare(
-        `SELECT id, reference_id, property_id, purpose, amount_inr, status, receipt_number, verified_at
-         FROM payments ${filterClause} ORDER BY id DESC LIMIT 20`
-      )
-      .all(...params);
+    const inspections = latest(
+      "inspections",
+      "*",
+      "visit_date DESC, id DESC",
+      OWNER_DASHBOARD_PER_FLAT.inspections,
+      30
+    );
+    const approvals = latest(
+      "owner_approvals",
+      "*",
+      "CASE status WHEN 'pending' THEN 0 ELSE 1 END, id DESC",
+      OWNER_DASHBOARD_PER_FLAT.approvals,
+      30
+    );
+    const statements = latest(
+      "monthly_statements",
+      "*",
+      "period_month DESC, id DESC",
+      OWNER_DASHBOARD_PER_FLAT.statements,
+      24
+    );
+    const agreements = latest(
+      "agreements",
+      "id, reference_id, property_id, template_type, property_summary, monthly_fee, status, signed_at",
+      "id DESC",
+      OWNER_DASHBOARD_PER_FLAT.agreements,
+      20
+    );
+    const payments = latest(
+      "payments",
+      "id, reference_id, property_id, purpose, amount_inr, status, receipt_number, verified_at",
+      "id DESC",
+      OWNER_DASHBOARD_PER_FLAT.payments,
+      20
+    );
 
-    return { properties, inspections, approvals, statements, agreements, payments };
+    const summaries = db
+      .prepare(
+        `SELECT p.id AS property_id,
+           (SELECT COUNT(*) FROM owner_approvals oa
+             WHERE oa.property_id = p.id AND oa.status = 'pending') AS pending_approvals,
+           (SELECT MAX(visit_date) FROM inspections i WHERE i.property_id = p.id) AS last_visit_date,
+           (SELECT MAX(period_month) FROM monthly_statements ms WHERE ms.property_id = p.id) AS latest_statement_month,
+           (SELECT monthly_rent FROM tenancies t
+             WHERE t.property_id = p.id AND t.status = 'active'
+             ORDER BY t.id DESC LIMIT 1) AS active_rent_inr
+         FROM properties p ${where("p.id")}
+         ORDER BY p.id DESC`
+      )
+      .all(...params)
+      .map((row) => ({
+        property_id: Number(row.property_id),
+        pending_approvals: Number(row.pending_approvals || 0),
+        last_visit_date: String(row.last_visit_date || ""),
+        latest_statement_month: String(row.latest_statement_month || ""),
+        active_rent_inr: row.active_rent_inr == null ? null : Number(row.active_rent_inr),
+      }));
+
+    return { properties, summaries, inspections, approvals, statements, agreements, payments };
   },
 
   listRecentApprovalsAdmin() {

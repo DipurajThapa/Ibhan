@@ -17,6 +17,13 @@ interface OwnerDashboardPayload {
     visit_frequency: string;
     status: string;
   }>;
+  summaries: Array<{
+    property_id: number;
+    pending_approvals: number;
+    last_visit_date: string;
+    latest_statement_month: string;
+    active_rent_inr: number | null;
+  }>;
   inspections: Array<{
     id: number;
     property_id: number;
@@ -64,6 +71,11 @@ interface OwnerDashboardPayload {
 export function OwnerPortalClient({ user }: { user: AuthUser }) {
   const router = useRouter();
   const [data, setData] = useState<OwnerDashboardPayload | null>(null);
+  // Full portfolio from the unfiltered load; `data` may be narrowed to one flat.
+  const [portfolio, setPortfolio] = useState<
+    Pick<OwnerDashboardPayload, "properties" | "summaries"> | null
+  >(null);
+  const [selectedFlat, setSelectedFlat] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,12 +92,18 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     let active = true;
-    fetchOrExplain("/api/owner/dashboard")
+    const url = selectedFlat
+      ? `/api/owner/dashboard?propertyId=${encodeURIComponent(selectedFlat)}`
+      : "/api/owner/dashboard";
+    fetchOrExplain(url)
       .then((res) => res.json())
       .then((payload: OwnerDashboardPayload & { ok?: boolean; error?: string }) => {
         if (!active) return;
         if (payload.ok) {
           setData(payload);
+          if (!selectedFlat) {
+            setPortfolio({ properties: payload.properties, summaries: payload.summaries ?? [] });
+          }
           if (payload.properties?.[0]) {
             setListingForm((prev) => ({
               ...prev,
@@ -105,7 +123,12 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [selectedFlat]);
+
+  const allProperties = portfolio?.properties ?? data?.properties ?? [];
+  const summaryByProperty = new Map(
+    (portfolio?.summaries ?? []).map((summary) => [summary.property_id, summary])
+  );
 
   async function decideApproval(id: number, decision: "approved" | "rejected") {
     setError(null);
@@ -227,41 +250,78 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
         <div className="space-y-8">
           {/* Managed Properties */}
           <section className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
-            <div className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-[#3D5266]" aria-hidden="true" />
-              <h2 className="text-xl font-semibold text-[#262924]">
-                Managed properties ({data.properties.length})
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Home className="h-5 w-5 text-[#3D5266]" aria-hidden="true" />
+                <h2 className="text-xl font-semibold text-[#262924]">
+                  Managed properties ({allProperties.length})
+                </h2>
+              </div>
+              {allProperties.length > 1 && (
+                <label className="flex items-center gap-2 text-sm text-[#262924]">
+                  <span>Show records for</span>
+                  <select
+                    data-testid="owner-flat-filter"
+                    value={selectedFlat}
+                    onChange={(e) => setSelectedFlat(e.target.value)}
+                    className="min-h-[40px] rounded-[8px] border border-[#767D73] bg-[#FFFFFF] px-3"
+                  >
+                    <option value="">All flats</option>
+                    {allProperties.map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {p.unit_number ? `Flat ${p.unit_number}` : p.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-            {data.properties.length === 0 ? (
+            {allProperties.length === 0 ? (
               <p className="mt-3 text-sm text-[#5C635A]">
                 No properties are linked to this account yet.
               </p>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {data.properties.map((p) => (
-                  <div
-                    key={p.id}
-                    className="rounded-[10px] border border-[#DDD9D0] bg-[#F5F3EE]/60 p-4"
-                  >
-                    <p className="type-eyebrow text-[#3D5266]">
-                      {p.code} · {p.status}
-                    </p>
-                    <p className="mt-1 text-base font-semibold text-[#262924]">
-                      {p.unit_number ? `Flat ${p.unit_number}, ` : ""}
-                      {p.locality}
-                    </p>
-                    <p className="mt-1 text-xs text-[#5C635A]">
-                      Package: {p.service_package.replace(/_/g, " ")} · Visits: {p.visit_frequency}
-                    </p>
-                  </div>
-                ))}
+                {allProperties.map((p) => {
+                  const summary = summaryByProperty.get(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      data-testid="owner-property-card"
+                      className="rounded-[10px] border border-[#DDD9D0] bg-[#F5F3EE]/60 p-4"
+                    >
+                      <p className="type-eyebrow text-[#3D5266]">
+                        {p.code} · {p.status}
+                      </p>
+                      <p className="mt-1 text-base font-semibold text-[#262924]">
+                        {p.unit_number ? `Flat ${p.unit_number}, ` : ""}
+                        {p.locality}
+                      </p>
+                      <p className="mt-1 text-xs text-[#5C635A]">
+                        Package: {p.service_package.replace(/_/g, " ")} · Visits: {p.visit_frequency}
+                      </p>
+                      {summary && (
+                        <p className="mt-2 text-xs text-[#262924]">
+                          {summary.pending_approvals > 0
+                            ? `${summary.pending_approvals} quote${summary.pending_approvals === 1 ? "" : "s"} awaiting you`
+                            : "No quotes awaiting you"}
+                          {" · "}
+                          Last visit: {summary.last_visit_date || "none yet"}
+                          {" · "}
+                          Latest statement: {summary.latest_statement_month || "none yet"}
+                          {summary.active_rent_inr != null &&
+                            ` · Rent Rs. ${summary.active_rent_inr.toLocaleString("en-IN")}`}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
 
           {/* Owner Rental Listing Submission */}
-          {data.properties.length > 0 && (
+          {allProperties.length > 0 && (
             <section className="rounded-[12px] border border-[#DDD9D0] bg-[#FFFFFF] p-6">
               <h2 className="text-xl font-semibold text-[#262924]">
                 List your property for rent
@@ -287,7 +347,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                     }
                     className="field"
                   >
-                    {data.properties.map((p) => (
+                    {allProperties.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.unit_number ? `Flat ${p.unit_number}, ` : ""}
                         {p.locality}
