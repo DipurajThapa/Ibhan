@@ -693,6 +693,26 @@ export function applySchema(db: SqliteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_activation_tokens_user
       ON account_activation_tokens (user_id);
+
+    CREATE TABLE IF NOT EXISTS owner_consents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      consent_type TEXT NOT NULL,
+      property_id INTEGER REFERENCES properties(id) ON DELETE CASCADE,
+      listing_id INTEGER REFERENCES rental_listings(id) ON DELETE CASCADE,
+      text_version TEXT NOT NULL,
+      granted_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      granted_by_name TEXT NOT NULL,
+      recorded_by TEXT NOT NULL,
+      evidence_note TEXT NOT NULL DEFAULT '',
+      ip TEXT NOT NULL DEFAULT '',
+      granted_at TEXT NOT NULL,
+      withdrawn_at TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_owner_consents_listing
+      ON owner_consents (consent_type, listing_id, withdrawn_at);
+    CREATE INDEX IF NOT EXISTS idx_owner_consents_property
+      ON owner_consents (consent_type, property_id, withdrawn_at);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");

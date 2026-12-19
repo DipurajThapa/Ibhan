@@ -12,7 +12,9 @@ import { fetchOrExplain, postJson } from "@/lib/api/postJson";
 import type { AutomationJobRecord } from "@/lib/automation/jobRunner";
 import type { FunnelAnalyticsSummary } from "@/lib/analytics/funnelAnalytics";
 import type { AppointmentRecord } from "@/lib/repositories/appointmentsRepository";
-import type { RentalListing } from "@/lib/repositories/rentalListingsRepository";
+import type { RentalListing as BaseRentalListing } from "@/lib/repositories/rentalListingsRepository";
+
+type RentalListing = BaseRentalListing & { ownerAuthorityRecorded?: boolean };
 import type { SecurityAuditEntry } from "@/lib/security/auditLog";
 import type { WebhookDeliveryRecord } from "@/lib/submissions/webhook";
 import { Calendar, ExternalLink, Home, RefreshCw, Shield, Trash2 } from "lucide-react";
@@ -133,7 +135,15 @@ export function RentalsAndBookingsTab({
     extraPhotoAlt: "",
     verified: false,
     status: "draft" as "draft" | "published" | "rented",
+    authorityOwnerName: "",
+    authorityEvidence: "",
   });
+  // Listing whose "record owner authority" form is open, with its draft values.
+  const [authorityDraft, setAuthorityDraft] = useState<{
+    listingId: number;
+    grantedByName: string;
+    evidenceNote: string;
+  } | null>(null);
   const [lifecycleAction, setLifecycleAction] = useState(() => ({
     applicationId: "",
     listingId: "",
@@ -246,6 +256,14 @@ export function RentalsAndBookingsTab({
           ],
           verified: form.verified,
           status: form.verified ? form.status : "draft",
+          ...(form.authorityOwnerName.trim() || form.authorityEvidence.trim()
+            ? {
+                ownerAuthority: {
+                  grantedByName: form.authorityOwnerName,
+                  evidenceNote: form.authorityEvidence,
+                },
+              }
+            : {}),
         }),
       });
       if (!res.ok) {
@@ -263,6 +281,8 @@ export function RentalsAndBookingsTab({
         coverPhotoAlt: "",
         extraPhotoUrl: "",
         extraPhotoAlt: "",
+        authorityOwnerName: "",
+        authorityEvidence: "",
       }));
       await loadData();
     } catch (err) {
@@ -292,15 +312,22 @@ export function RentalsAndBookingsTab({
     }
   }
 
-  async function updateListing(id: number, patch: Partial<RentalListing>) {
+  async function updateListing(
+    id: number,
+    patch: Partial<RentalListing> & {
+      ownerAuthority?: { grantedByName: string; evidenceNote: string };
+    }
+  ): Promise<boolean> {
     setError(null);
     setNotice(null);
     try {
       await postJson(`/api/admin/listings/${id}`, patch, "Could not save this change.", "PATCH");
       setNotice("Listing updated.");
       await loadData();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
+      return false;
     }
   }
 
@@ -657,6 +684,28 @@ export function RentalsAndBookingsTab({
               className="field"
             />
           </div>
+          <div>
+            <label className="field-label">Owner who gave authority to rent</label>
+            <input
+              type="text"
+              data-testid="listing-authority-owner"
+              value={form.authorityOwnerName}
+              onChange={(e) => setForm({ ...form, authorityOwnerName: e.target.value })}
+              className="field"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="field-label">
+              How they gave it (needed to publish; e.g. signed letter or dated WhatsApp)
+            </label>
+            <input
+              type="text"
+              data-testid="listing-authority-evidence"
+              value={form.authorityEvidence}
+              onChange={(e) => setForm({ ...form, authorityEvidence: e.target.value })}
+              className="field"
+            />
+          </div>
           <label className="flex items-center gap-2.5 text-sm text-[#1E211D] sm:col-span-2">
             <input
               type="checkbox"
@@ -698,6 +747,7 @@ export function RentalsAndBookingsTab({
                   <p className="text-xs text-[#5C635A]">
                     {item.society} · {item.configuration} ·{" "}
                     {item.verified ? "Evidence verified" : "Unverified"} ·{" "}
+                    {item.ownerAuthorityRecorded ? "Owner authority recorded" : "No owner authority"} ·{" "}
                     {item.photos?.length || 0} photo(s) · Status:{" "}
                     {PLAIN_STATUS[item.status] || item.status}
                   </p>
@@ -725,7 +775,7 @@ export function RentalsAndBookingsTab({
                       Verify evidence
                     </button>
                   )}
-                  {item.verified && item.status === "draft" && (
+                  {item.verified && item.status === "draft" && item.ownerAuthorityRecorded && (
                     <button
                       type="button"
                       onClick={() =>
@@ -737,6 +787,65 @@ export function RentalsAndBookingsTab({
                     >
                       Publish listing
                     </button>
+                  )}
+                  {item.verified && item.status === "draft" && !item.ownerAuthorityRecorded && (
+                    authorityDraft?.listingId === item.id ? (
+                      <form
+                        className="flex flex-wrap items-center gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void updateListing(item.id, {
+                            status: "published",
+                            ownerAuthority: {
+                              grantedByName: authorityDraft.grantedByName,
+                              evidenceNote: authorityDraft.evidenceNote,
+                            },
+                          }).then((saved) => {
+                            if (saved) setAuthorityDraft(null);
+                          });
+                        }}
+                      >
+                        <input
+                          type="text"
+                          required
+                          aria-label="Owner who gave authority to rent"
+                          placeholder="Owner name"
+                          value={authorityDraft.grantedByName}
+                          onChange={(e) =>
+                            setAuthorityDraft({ ...authorityDraft, grantedByName: e.target.value })
+                          }
+                          className="min-h-[34px] rounded-[8px] border border-[#DDD9D0] px-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          required
+                          minLength={10}
+                          aria-label="How the owner gave authority to rent"
+                          placeholder="How they gave authority"
+                          value={authorityDraft.evidenceNote}
+                          onChange={(e) =>
+                            setAuthorityDraft({ ...authorityDraft, evidenceNote: e.target.value })
+                          }
+                          className="min-h-[34px] rounded-[8px] border border-[#DDD9D0] px-2 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-full border border-[#DDD9D0] bg-[#F5F3EE] px-3 py-1.5 text-xs font-semibold text-[#262924]"
+                        >
+                          Record and publish
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAuthorityDraft({ listingId: item.id, grantedByName: "", evidenceNote: "" })
+                        }
+                        className="rounded-full border border-[#DDD9D0] bg-[#FAF2EA] px-3 py-1.5 text-xs font-semibold text-[#7A4B0E]"
+                      >
+                        Record owner authority to publish
+                      </button>
+                    )
                   )}
                   {(String(item.status) === "hold_pending_approval" ||
                     String(item.status) === "reserved") && (

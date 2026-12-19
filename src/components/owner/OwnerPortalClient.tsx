@@ -2,6 +2,7 @@
 
 import { fetchOrExplain } from "@/lib/api/postJson";
 import type { AuthUser } from "@/lib/auth/session";
+import { RENTAL_AUTHORITY_TEXT } from "@/lib/rules/rentalAuthority";
 import { Check, ClipboardCheck, FileText, Home, LogOut, ReceiptText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -88,6 +89,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
     securityDeposit: "",
     furnishing: "semi-furnished",
     description: "",
+    rentalAuthorityAccepted: false,
   });
 
   useEffect(() => {
@@ -182,6 +184,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
           securityDeposit: Number(listingForm.securityDeposit || 0),
           furnishing: listingForm.furnishing,
           description: listingForm.description,
+          rentalAuthorityAccepted: listingForm.rentalAuthorityAccepted,
         }),
       });
       const body = (await res.json()) as { ok?: boolean; message?: string; error?: string };
@@ -198,6 +201,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
         monthlyRent: "",
         securityDeposit: "",
         description: "",
+        rentalAuthorityAccepted: false,
       }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit listing.");
@@ -432,6 +436,19 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                     className="field py-2"
                   />
                 </div>
+                <label className="flex items-start gap-2.5 text-sm text-[#262924] sm:col-span-2 lg:col-span-3">
+                  <input
+                    type="checkbox"
+                    data-testid="owner-rental-authority"
+                    required
+                    checked={listingForm.rentalAuthorityAccepted}
+                    onChange={(e) =>
+                      setListingForm({ ...listingForm, rentalAuthorityAccepted: e.target.checked })
+                    }
+                    className="mt-0.5 h-4 w-4 accent-[#3D5266]"
+                  />
+                  <span>{RENTAL_AUTHORITY_TEXT}</span>
+                </label>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <button
                     type="submit"

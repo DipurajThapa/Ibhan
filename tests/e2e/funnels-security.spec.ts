@@ -77,11 +77,49 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
     expect(listing.status).toBe("draft");
     expect((await page.goto(`/rentals/${listing.slug}`))?.status()).toBe(404);
 
-    // 5. Verify & publish -> live /rentals/[slug] loads 200
-    const pubRes = await request.patch(`/api/admin/listings/${listing.id}`, {
+    // 5. Publishing needs a recorded owner authority to rent
+    const noAuthorityRes = await request.patch(`/api/admin/listings/${listing.id}`, {
       data: { verified: true, status: "published" },
     });
+    expect(noAuthorityRes.status()).toBe(409);
+    expect((await page.goto(`/rentals/${listing.slug}`))?.status()).toBe(404);
+    const weakEvidenceRes = await request.patch(`/api/admin/listings/${listing.id}`, {
+      data: {
+        verified: true,
+        status: "published",
+        ownerAuthority: { grantedByName: "Synthetic Owner", evidenceNote: "ok" },
+      },
+    });
+    expect(weakEvidenceRes.status()).toBe(400);
+
+    // Verify & publish with authority -> live /rentals/[slug] loads 200
+    const pubRes = await request.patch(`/api/admin/listings/${listing.id}`, {
+      data: {
+        verified: true,
+        status: "published",
+        ownerAuthority: {
+          grantedByName: "Synthetic Owner",
+          evidenceNote: "Synthetic dated WhatsApp authority for e2e",
+        },
+      },
+    });
     expect(pubRes.status()).toBe(200);
+    const adminList = (await (await request.get("/api/admin/listings")).json()) as {
+      listings: Array<{ id: number; ownerAuthorityRecorded: boolean }>;
+    };
+    expect(adminList.listings.find((l) => l.id === listing.id)?.ownerAuthorityRecorded).toBe(true);
+    // Creating a live listing directly also needs authority
+    expect((await request.post("/api/admin/listings", {
+      data: {
+        title: "No Authority Flat",
+        society: "Godrej Se7en",
+        configuration: "2 BHK",
+        monthlyRent: 20000,
+        description: "Should not go live.",
+        verified: true,
+        status: "published",
+      },
+    })).status()).toBe(409);
     const liveRes = await page.goto(`/rentals/${listing.slug}`, { waitUntil: "networkidle" });
     expect(liveRes?.status()).toBe(200);
     await expect(page.locator("h1")).toContainText("Test Unverified 2 BHK");
@@ -346,6 +384,10 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
         description: "Temporary E2E verification flat.",
         verified: true,
         status: "published",
+        ownerAuthority: {
+          grantedByName: "Synthetic Owner",
+          evidenceNote: "Synthetic signed authority letter for e2e",
+        },
       },
     });
     expect(listRes.status()).toBe(201);
@@ -490,6 +532,10 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
         description: "Synthetic E2E rental flat.",
         verified: true,
         status: "published",
+        ownerAuthority: {
+          grantedByName: "Synthetic Owner",
+          evidenceNote: "Synthetic signed authority letter for e2e",
+        },
       },
     });
     expect(listRes.status()).toBe(201);
@@ -785,6 +831,10 @@ test.describe("Ibhan Funnels, Rental Listings, Appointments & Security Controls"
         description: "Synthetic withdrawal & exit test flat.",
         verified: true,
         status: "published",
+        ownerAuthority: {
+          grantedByName: "Synthetic Owner",
+          evidenceNote: "Synthetic signed authority letter for e2e",
+        },
       },
     });
     expect(listRes.status()).toBe(201);

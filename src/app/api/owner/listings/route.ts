@@ -5,6 +5,8 @@ import {
   rentalListingsRepository,
   type FurnishingType,
 } from "@/lib/repositories/rentalListingsRepository";
+import { clientAddress } from "@/lib/api/rateLimit";
+import { ownerConsentsRepository } from "@/lib/repositories/ownerConsentsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { verifySameOrigin } from "@/lib/security/csrf";
 import { assertPropertyAccess } from "@/lib/security/propertyAccess";
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
       eligibility?: string;
       description?: string;
       brokerageTerms?: string;
+      rentalAuthorityAccepted?: boolean;
     };
 
     const propertyId = Number(body.propertyId);
@@ -58,6 +61,13 @@ export async function POST(request: Request) {
     if (!body.title?.trim() || !body.monthlyRent || Number(body.monthlyRent) <= 0) {
       return NextResponse.json(
         { ok: false, error: "Enter a listing title and positive monthly rent." },
+        { status: 400 }
+      );
+    }
+
+    if (body.rentalAuthorityAccepted !== true) {
+      return NextResponse.json(
+        { ok: false, error: "Please confirm that you authorise Ibhan to rent out this flat." },
         { status: 400 }
       );
     }
@@ -110,6 +120,15 @@ export async function POST(request: Request) {
       JSON.stringify({ ownerUserId: user.id, ownerName: user.fullName, ownerEmail: user.email }),
       listing.id
     );
+
+    ownerConsentsRepository.recordRentalAuthority({
+      source: "owner_portal",
+      ownerUserId: user.id,
+      ownerName: user.fullName,
+      propertyId,
+      listingId: listing.id,
+      ip: clientAddress(request),
+    });
 
     recordSecurityEvent({
       eventType: "admin_mutation",

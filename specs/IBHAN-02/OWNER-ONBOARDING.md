@@ -80,7 +80,7 @@ Prospect ──► Lead ──► Qualified ──► Property audit visit ─�
 | 3 | Lead | `crm_leads.stage = 'new'` | Owner or staff | Prospect converts to a lead with `units_declared` (number of flats) |
 | 4 | Qualified | `contacted` → `qualified` | Coordinator | Owner identity confirmed on call; each flat captured as a draft property with society and unit |
 | 5 | Audit visit | `inspection_scheduled`, baseline inspection per flat | Coordinator | Inspection record with photos and meter reading per flat |
-| 6 | Proposal | `proposal_sent` | Staff | Package and fee per flat stated |
+| 6 | Proposal | `proposal_sent` | Staff | Package stated; onboarding fee per flat = INR 3 × recorded sq ft |
 | 7 | Mandate | `agreements.status = 'signed'` | Owner (and co-owners) | One agreement lists all flats, scope per flat (care, rental, both) and explicit **authority to rent** clauses; every co-owner named on the title has signed |
 | 8 | Fee | `payments.status = 'verified'` | Owner + finance | One-time onboarding fee verified against bank statement; receipt issued |
 | 9 | Onboarding | `properties.status = 'onboarding'` per flat | Coordinator | Every checklist item closed **with evidence** (document, photo or note); ownership proof and rent bank account verified |
@@ -147,14 +147,14 @@ Each package is one PR, ships behind no flag, and is done only when its checks p
 | WP | Outcome | Main files | Done when (pass/fail) |
 | --- | --- | --- | --- |
 | **WP1** Dashboard scales per flat (built with this spec; `tests/e2e/owner-portfolio.spec.ts`) | Owner with 10 flats sees full history per flat | `operationsRepository.getOwnerDashboard`, `OwnerPortalClient.tsx` | Test seeds 10 properties × 12 monthly statements for one owner; `/api/owner/dashboard?propertyId=X` returns 12 for that flat; unfiltered response includes all 10 properties and a per-flat summary row |
-| **WP2** Listing needs owner authority | No listing can be published without a recorded rental authority | `rentalListingsRepository.ts` (`create`, `update`), owner listings route, admin listings route | API test: staff `PATCH status=published, verified=true` on a listing whose property has no `rental_authority` consent returns 409; with consent it returns 200. Owner submit records a consent row with text version |
+| **WP2** Listing needs owner authority (built; `owner_consents`, e2e in `funnels-security` and `owner-portfolio` specs) | No listing can be published without a recorded rental authority | `rentalListingsRepository.ts` (`create`, `update`), owner listings route, admin listings route | API test: staff `PATCH status=published, verified=true` on a listing whose property has no `rental_authority` consent returns 409; with consent it returns 200. Owner submit records a consent row with text version |
 | **WP3** Editable property profile with history | Owner and assigned property manager update the same profile; owner sees who changed what | new `PATCH /api/properties/[id]`, `property_change_log`, owner portal and agent workspace forms | Agent edit of `area_sqft` shows on owner dashboard with "Updated by"; agent edit of `expected_rent` stays pending until owner confirms; tenant and unrelated owner get 403 |
 | **WP4** Many flats per owner | Add flats to an existing owner and one mandate for N flats | `onboardingRepository`, `agreementsRepository`, admin pipeline UI | Admin adds 3 flats to one lead; one agreement lists 3 flats; after sign + verified fee, 3 properties exist under one owner account with 3 checklists |
 | **WP5** Evidence-backed onboarding checklist | Checklist cannot close without evidence; ownership, ID, bank and authority items added | `onboardingRepository.completeTask`, `documentVault`, admin panel | Closing a `document` item without an uploaded file returns 400; property turns `active` only when all items have evidence |
 | **WP6** Co-owners and delegates | Joint owners and POA holders get access and sign | `agreement_signers`, `propertyAccess.ts`, activation | Mandate with 2 title holders stays `partially_signed` until both sign; delegate can view but cannot grant rental authority |
 | **WP7** Outbound prospecting | Staff log prospects and touches and convert to leads | new admin tab, `owner_prospects`, `prospect_touches` | Report shows per society: prospects, touches, leads, signed mandates; a `do_not_contact` prospect cannot receive a logged touch |
 
-Order: WP1 (done) and WP2 first (small, remove real risk today), then WP3 (unlocks listings), WP4, WP5, WP6, WP7.
+Order: WP1 and WP2 (both done) (small, remove real risk today), then WP3 (unlocks listings), WP4, WP5, WP6, WP7.
 
 ### 5.1 Measures to watch once live
 
@@ -172,8 +172,10 @@ Collected from the tables above, reported weekly in the admin console:
 
 Renting starts only when a property has `rental_scope` on, an active `rental_authority` consent, and `profile_completed_at` set. The listing form then pre-fills from the property profile instead of retyping, and any later change to rent or deposit goes through the owner-confirm rule in 3.1. The renting audit (listing, visits, applications, offers, leave and licence, deposit, handover, renewal, exit) is the next document in this series.
 
-## 7. Open decisions for the owner of the business
+## 7. Decisions
 
-1. Onboarding fee: one-time amount per flat, or the first month's management fee as today? (Proposed default: fixed one-time fee per flat, portfolio discount from 5 flats.)
-2. Bulk quote approval limit for portfolio owners. (Proposed default: owner sets it; Rs. 0 until they do, matching the current agreement.)
-3. Signature method: typed-name acceptance as today, or Aadhaar eSign for the mandate. Legal validity, stamp duty and whether the rental authority needs a registered POA in West Bengal must be confirmed by a lawyer before WP6.
+Decided by the business owner on 19 December 2026:
+
+1. **Onboarding fee:** INR 3 per sq ft of the flat's carpet or built-up area, charged once per flat. WP4 computes it from `properties.area_sqft` (so the area must be recorded before the mandate is issued) and stores it per flat in `agreement_properties.fee_inr`. Which area basis (carpet or built-up) appears on the mandate is still to be confirmed.
+2. **Bulk quote approval limit for portfolio owners:** decided later. Until then every paid repair needs a per-quote approval, as the current agreement says (Rs. 0 threshold).
+3. **Signature method:** typed-name electronic acceptance, as today (name, timestamp, IP and document hash). WP6 keeps this method for co-owners. No Aadhaar eSign work is planned.

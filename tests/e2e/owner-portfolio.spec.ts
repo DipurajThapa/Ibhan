@@ -122,6 +122,36 @@ test("Owner with several flats gets per-flat dashboard history and a flat filter
   ).toBe(403);
   expect((await page.request.get("/api/owner/dashboard?propertyId=abc")).status()).toBe(400);
 
+  // Owner submits a listing: authority to rent must be accepted explicitly.
+  const listingBody = {
+    propertyId: propertyIds[0],
+    title: "Synthetic portfolio flat for rent",
+    configuration: "2 BHK",
+    monthlyRent: 21000,
+  };
+  expect(
+    (await page.request.post("/api/owner/listings", { data: listingBody })).status()
+  ).toBe(400);
+  const submitRes = await page.request.post("/api/owner/listings", {
+    data: { ...listingBody, rentalAuthorityAccepted: true },
+  });
+  expect(submitRes.status()).toBe(201);
+  const { listing } = (await submitRes.json()) as { listing: { id: number; status: string } };
+  expect(listing.status).toBe("draft");
+
+  // Staff can publish it without re-recording authority, because the owner gave it.
+  const adminList = (await (await request.get("/api/admin/listings")).json()) as {
+    listings: Array<{ id: number; ownerAuthorityRecorded: boolean }>;
+  };
+  expect(adminList.listings.find((l) => l.id === listing.id)?.ownerAuthorityRecorded).toBe(true);
+  expect(
+    (
+      await request.patch(`/api/admin/listings/${listing.id}`, {
+        data: { verified: true, status: "published" },
+      })
+    ).status()
+  ).toBe(200);
+
   // The portal shows every flat and lets the owner narrow to one.
   await page.goto("/owner");
   await expect(page.getByTestId("owner-property-card")).toHaveCount(flats.length);
