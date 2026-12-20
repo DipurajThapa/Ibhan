@@ -3,6 +3,11 @@
 import { fetchOrExplain } from "@/lib/api/postJson";
 import type { AutomationJobRecord } from "@/lib/automation/jobRunner";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { LeadFlatsEditor } from "@/components/admin/LeadFlatsEditor";
+import { OnboardingTaskEvidence } from "@/components/admin/OnboardingTaskEvidence";
+
+// Per-job repair limit offered in the mandate (decided 20 Dec 2026; server enforces RULE_REPAIR_APPROVAL_LIMIT_INR).
+const REPAIR_LIMIT_INR = 2000;
 
 export interface PipelineOfferRow {
   id: number;
@@ -62,6 +67,8 @@ export interface PipelineOnboardingTaskRow {
   property_id: number;
   title: string;
   status: string;
+  required_evidence?: string;
+  evidence_category?: string;
   property_code: string;
   society: string;
 }
@@ -123,6 +130,8 @@ export function OperationsAndOnboardingPanel({
     overrideReason: "",
     issuedSignUrl: "",
     createdPassword: "",
+    coOwnersText: "",
+    repairLimitAgreed: false,
   });
 
   const [agentForm, setAgentForm] = useState({
@@ -205,6 +214,13 @@ export function OperationsAndOnboardingPanel({
           customerPhone: selectedOwner.phone,
           propertySummary: `${ownerForm.unitNumber ? `${ownerForm.unitNumber}, ` : ""}${selectedOwner.locality}`,
           monthlyFee: Number(ownerForm.monthlyFee || 0),
+          repairApprovalLimitInr: ownerForm.repairLimitAgreed ? REPAIR_LIMIT_INR : 0,
+          // One co-owner per line: "Full name, email"
+          coOwners: ownerForm.coOwnersText
+            .split("\n")
+            .map((line) => line.split(",").map((part) => part.trim()))
+            .filter((parts) => parts[0])
+            .map(([fullName, email]) => ({ fullName, email: email || "" })),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -260,26 +276,6 @@ export function OperationsAndOnboardingPanel({
       await loadExtraOps();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Conversion failed.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleToggleTask(taskId: number, currentStatus: string) {
-    setSaving(true);
-    onError(null);
-    try {
-      const next = currentStatus === "completed" ? "pending" : "completed";
-      const res = await fetchOrExplain(`/api/admin/onboarding/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
-      if (!res.ok) throw new Error("Could not update onboarding task.");
-      onNotice(`Onboarding task marked ${next}.`);
-      await onRefresh();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Task update failed.");
     } finally {
       setSaving(false);
     }
@@ -549,6 +545,31 @@ export function OperationsAndOnboardingPanel({
           </div>
         </div>
 
+        {selectedOwner && <LeadFlatsEditor key={selectedOwner.id} leadId={selectedOwner.id} />}
+        <div className="mt-3">
+          <label className="field-label">Co-owners who must also sign (one per line: name, email)</label>
+          <textarea
+            rows={2}
+            value={ownerForm.coOwnersText}
+            onChange={(e) => setOwnerForm((p) => ({ ...p, coOwnersText: e.target.value }))}
+            placeholder="Rina Bose, rina@example.com"
+            className="field py-2"
+          />
+        </div>
+        <label className="mt-3 flex items-start gap-2 text-xs text-[#262924]">
+          <input
+            type="checkbox"
+            data-testid="owner-repair-limit"
+            checked={ownerForm.repairLimitAgreed}
+            onChange={(e) => setOwnerForm((p) => ({ ...p, repairLimitAgreed: e.target.checked }))}
+            className="mt-0.5"
+          />
+          <span>
+            Owner agreed that repairs up to ₹{REPAIR_LIMIT_INR.toLocaleString("en-IN")} per job can go ahead
+            without asking first. Leave unticked and every paid repair needs their approval.
+          </span>
+        </label>
+
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -598,24 +619,20 @@ export function OperationsAndOnboardingPanel({
               Property Onboarding Checklist ({onboardingTasks.filter((t) => t.status === "pending").length} open)
             </h3>
             <ul className="mt-2 divide-y divide-[#EAE6DD] text-xs">
-              {onboardingTasks.slice(0, 10).map((t) => (
+              {onboardingTasks.slice(0, 21).map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
                     <strong className="text-[#262924]">{t.property_code}</strong> ({t.society}):{" "}
                     {t.title}
                   </span>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleToggleTask(t.id, t.status)}
-                    className={`rounded-full px-3 py-1 font-semibold ${
-                      t.status === "completed"
-                        ? "bg-[#ECF2EE] text-[#2F6248]"
-                        : "border border-[#DDD9D0] bg-[#FFFFFF] text-[#262924]"
-                    }`}
-                  >
-                    {t.status === "completed" ? "Completed" : "Mark done"}
-                  </button>
+                  <OnboardingTaskEvidence
+                    task={t}
+                    onError={(message) => onError(message)}
+                    onDone={async (message) => {
+                      onNotice(message);
+                      await onRefresh();
+                    }}
+                  />
                 </li>
               ))}
             </ul>

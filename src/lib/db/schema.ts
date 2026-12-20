@@ -693,6 +693,126 @@ export function applySchema(db: SqliteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_activation_tokens_user
       ON account_activation_tokens (user_id);
+
+    CREATE TABLE IF NOT EXISTS owner_consents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      consent_type TEXT NOT NULL,
+      property_id INTEGER REFERENCES properties(id) ON DELETE CASCADE,
+      listing_id INTEGER REFERENCES rental_listings(id) ON DELETE CASCADE,
+      text_version TEXT NOT NULL,
+      granted_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      granted_by_name TEXT NOT NULL,
+      recorded_by TEXT NOT NULL,
+      evidence_note TEXT NOT NULL DEFAULT '',
+      ip TEXT NOT NULL DEFAULT '',
+      granted_at TEXT NOT NULL,
+      withdrawn_at TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_owner_consents_listing
+      ON owner_consents (consent_type, listing_id, withdrawn_at);
+    CREATE INDEX IF NOT EXISTS idx_owner_consents_property
+      ON owner_consents (consent_type, property_id, withdrawn_at);
+
+    CREATE TABLE IF NOT EXISTS property_change_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      field TEXT NOT NULL,
+      old_value TEXT NOT NULL DEFAULT '',
+      new_value TEXT NOT NULL DEFAULT '',
+      changed_by TEXT NOT NULL,
+      changed_by_role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'applied',
+      decided_by TEXT NOT NULL DEFAULT '',
+      decided_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_property_change_log_property
+      ON property_change_log (property_id, status, id DESC);
+
+    CREATE TABLE IF NOT EXISTS lead_flats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      society TEXT NOT NULL,
+      unit_number TEXT NOT NULL,
+      floor TEXT NOT NULL DEFAULT '',
+      configuration TEXT NOT NULL DEFAULT '',
+      carpet_area_sqft INTEGER NOT NULL DEFAULT 0,
+      scope TEXT NOT NULL DEFAULT 'care',
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_lead_flats_lead ON lead_flats (lead_id);
+
+    CREATE TABLE IF NOT EXISTS agreement_properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agreement_id INTEGER NOT NULL REFERENCES agreements(id) ON DELETE CASCADE,
+      lead_flat_id INTEGER REFERENCES lead_flats(id) ON DELETE SET NULL,
+      flat_label TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      carpet_area_sqft INTEGER NOT NULL,
+      fee_inr INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agreement_properties_agreement
+      ON agreement_properties (agreement_id);
+
+    CREATE TABLE IF NOT EXISTS agreement_signers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agreement_id INTEGER NOT NULL REFERENCES agreements(id) ON DELETE CASCADE,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      signer_role TEXT NOT NULL DEFAULT 'co_owner',
+      sign_token TEXT NOT NULL UNIQUE,
+      signed_name TEXT NOT NULL DEFAULT '',
+      signed_ip TEXT NOT NULL DEFAULT '',
+      signed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agreement_signers_agreement
+      ON agreement_signers (agreement_id);
+
+    CREATE TABLE IF NOT EXISTS owner_prospects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      phone_tail TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL DEFAULT '',
+      society TEXT NOT NULL,
+      tower TEXT NOT NULL DEFAULT '',
+      units_estimate INTEGER NOT NULL DEFAULT 1,
+      source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      assigned_to TEXT NOT NULL DEFAULT '',
+      do_not_contact INTEGER NOT NULL DEFAULT 0,
+      do_not_contact_reason TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      lead_id INTEGER REFERENCES crm_leads(id) ON DELETE SET NULL,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_owner_prospects_society
+      ON owner_prospects (society, status);
+
+    CREATE TABLE IF NOT EXISTS prospect_touches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      prospect_id INTEGER NOT NULL REFERENCES owner_prospects(id) ON DELETE CASCADE,
+      channel TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      next_touch_at TEXT NOT NULL DEFAULT '',
+      actor TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_prospect_touches_prospect
+      ON prospect_touches (prospect_id, created_at DESC);
   `);
 
   ensureColumn(db, "users", "password_set_by_staff", "INTEGER NOT NULL DEFAULT 0");
@@ -748,6 +868,31 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "crm_leads", "do_not_contact", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "funnel_events", "utm_content", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "funnel_events", "click_id", "TEXT NOT NULL DEFAULT ''");
+
+  // IBHAN-02 WP3: one property profile shared by owner, property manager and listings.
+  ensureColumn(db, "properties", "floor", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "carpet_area_sqft", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "furnishing", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "parking", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "pets_allowed", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "preferred_tenant", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "expected_rent_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "expected_deposit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "available_from", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "properties", "rental_scope", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "profile_completed_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "agreements", "onboarding_fee_inr", "INTEGER NOT NULL DEFAULT 0");
+  // IBHAN-02 WP5: a checklist item closes only with the evidence it asks for.
+  ensureColumn(db, "onboarding_tasks", "task_key", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "onboarding_tasks", "required_evidence", "TEXT NOT NULL DEFAULT 'note'");
+  ensureColumn(db, "onboarding_tasks", "evidence_category", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "onboarding_tasks", "evidence_document_id", "INTEGER");
+  ensureColumn(db, "onboarding_tasks", "evidence_note", "TEXT NOT NULL DEFAULT ''");
+  // Repairs at or under this amount go ahead without a per-quote approval, only where the
+  // owner's signed mandate states the limit. 0 means every paid repair needs approval.
+  ensureColumn(db, "agreements", "repair_approval_limit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "repair_approval_limit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "repair_limit_agreement_ref", "TEXT NOT NULL DEFAULT ''");
 
   // Scrub any legacy private bearer paths accidentally recorded prior to publicPath guard
   db.exec(`

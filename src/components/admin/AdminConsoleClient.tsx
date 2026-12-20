@@ -6,6 +6,7 @@ import { NOT_ASKED } from "@/lib/api/validation";
 import { formatIndiaDate } from "@/lib/formatDate";
 import { LeadPipelineTab } from "@/components/admin/LeadPipelineTab";
 import { OmnichannelIntegrationsPanel } from "@/components/admin/OmnichannelIntegrationsPanel";
+import { OwnerOutreachTab } from "@/components/admin/OwnerOutreachTab";
 import { RentalsAndBookingsTab } from "@/components/admin/RentalsAndBookingsTab";
 import { ResidentAccountRow } from "@/components/admin/ResidentAccountRow";
 import type { FunnelAnalyticsSummary } from "@/lib/analytics/funnelAnalytics";
@@ -53,6 +54,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 type AdminTab =
   | "overview"
   | "pipeline"
+  | "outreach"
   | "operations"
   | "crm"
   | "repairs"
@@ -615,6 +617,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
           [
             { id: "overview", label: "Overview" },
             { id: "pipeline", label: `Lead Pipeline${count(leads)}` },
+            { id: "outreach", label: "Owner Outreach" },
             { id: "operations", label: "Rentals & Bookings" },
             { id: "crm", label: `Owner Forms${count(enquiries)}` },
             { id: "repairs", label: `Resident Repairs${count(tenantRequests)}` },
@@ -1631,6 +1634,7 @@ export function AdminConsoleClient({ admin }: AdminConsoleClientProps) {
               </div>
             </div>
           )}
+          {activeTab === "outreach" && <OwnerOutreachTab onNotice={setNotice} />}
           {activeTab === "operations" && (
             <>
               <RentalsAndBookingsTab

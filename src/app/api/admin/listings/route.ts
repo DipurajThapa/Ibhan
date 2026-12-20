@@ -4,6 +4,10 @@ import {
   rentalListingsRepository,
   type RentalListingInput,
 } from "@/lib/repositories/rentalListingsRepository";
+import {
+  ownerConsentsRepository,
+  validateStaffAuthority,
+} from "@/lib/repositories/ownerConsentsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
@@ -12,7 +16,10 @@ export async function GET() {
   if (auth.errorResponse) return auth.errorResponse;
   return NextResponse.json({
     ok: true,
-    listings: rentalListingsRepository.listAllAdmin(),
+    listings: rentalListingsRepository.listAllAdmin().map((listing) => ({
+      ...listing,
+      ownerAuthorityRecorded: ownerConsentsRepository.hasActiveRentalAuthority(listing.id),
+    })),
   });
 }
 
@@ -21,7 +28,9 @@ export async function POST(request: Request) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
-    const body = (await readJson(request)) as Partial<RentalListingInput>;
+    const body = (await readJson(request)) as Partial<RentalListingInput> & {
+      ownerAuthority?: unknown;
+    };
     if (!body.title?.trim() || !body.society?.trim() || !body.configuration?.trim()) {
       return NextResponse.json(
         { ok: false, error: "Title, society, and configuration are required." },
@@ -32,6 +41,22 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "Monthly rent must be a positive number." },
         { status: 400 }
+      );
+    }
+
+    // A listing goes live only with a recorded owner authority to rent.
+    const wantsLive = body.status === "published" && Boolean(body.verified);
+    const authority = body.ownerAuthority ? validateStaffAuthority(body.ownerAuthority) : null;
+    if (authority && !authority.ok) {
+      return NextResponse.json({ ok: false, error: authority.error }, { status: 400 });
+    }
+    if (wantsLive && !authority) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Record the owner's authority to rent before publishing this listing.",
+        },
+        { status: 409 }
       );
     }
 
@@ -55,6 +80,16 @@ export async function POST(request: Request) {
       status: body.status,
       verified: Boolean(body.verified),
     });
+
+    if (authority?.ok) {
+      ownerConsentsRepository.recordRentalAuthority({
+        source: "staff_record",
+        grantedByName: authority.grantedByName,
+        evidenceNote: authority.evidenceNote,
+        listingId: listing.id,
+        staffEmail: auth.user.email,
+      });
+    }
 
     recordSecurityEvent({
       eventType: "admin_mutation",

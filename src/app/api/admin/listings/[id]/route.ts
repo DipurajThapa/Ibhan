@@ -5,6 +5,10 @@ import {
   rentalListingsRepository,
   type RentalListingInput,
 } from "@/lib/repositories/rentalListingsRepository";
+import {
+  ownerConsentsRepository,
+  validateStaffAuthority,
+} from "@/lib/repositories/ownerConsentsRepository";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { NextResponse } from "next/server";
 
@@ -22,10 +26,44 @@ export async function PATCH(
   }
 
   try {
-    const body = (await readJson(request)) as Partial<RentalListingInput>;
-    if (body.status && body.status !== rentalListingsRepository.getById(listingId)?.status && hasCommitment(listingId)) {
+    const body = (await readJson(request)) as Partial<RentalListingInput> & {
+      ownerAuthority?: unknown;
+    };
+    const existing = rentalListingsRepository.getById(listingId);
+    if (!existing) {
+      return NextResponse.json({ ok: false, error: "Listing not found." }, { status: 404 });
+    }
+    if (body.status && body.status !== existing.status && hasCommitment(listingId)) {
       return NextResponse.json({ ok: false, error: "Resolve the reservation, approval or tenancy before changing availability." }, { status: 409 });
     }
+
+    const authority = body.ownerAuthority ? validateStaffAuthority(body.ownerAuthority) : null;
+    if (authority && !authority.ok) {
+      return NextResponse.json({ ok: false, error: authority.error }, { status: 400 });
+    }
+    const goingLive =
+      body.status === "published" &&
+      existing.status !== "published" &&
+      (body.verified ?? existing.verified);
+    if (goingLive && !authority && !ownerConsentsRepository.hasActiveRentalAuthority(listingId)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Record the owner's authority to rent before publishing this listing.",
+        },
+        { status: 409 }
+      );
+    }
+    if (authority?.ok) {
+      ownerConsentsRepository.recordRentalAuthority({
+        source: "staff_record",
+        grantedByName: authority.grantedByName,
+        evidenceNote: authority.evidenceNote,
+        listingId,
+        staffEmail: auth.user.email,
+      });
+    }
+
     const updated = rentalListingsRepository.update(listingId, body);
     if (!updated) {
       return NextResponse.json({ ok: false, error: "Listing not found." }, { status: 404 });

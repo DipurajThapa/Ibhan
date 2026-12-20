@@ -15,6 +15,8 @@ interface AgreementView {
   renderedBody: string;
   documentHash: string;
   status: "issued" | "signed" | "voided";
+  agreementStatus?: "issued" | "partially_signed" | "signed" | "voided";
+  waitingForSignatures?: number;
   signedByName: string;
   signedAt: string;
 }
@@ -66,12 +68,16 @@ export function SignAgreementClient({ token }: { token: string }) {
         { token, signerName, consent },
         "Could not record your signature."
       );
+      // The POST reply carries the whole agreement's status, not this signer's.
+      const overallStatus = (reply.agreement as { status?: string }).status as AgreementView["agreementStatus"];
       setAgreement((prev) =>
         prev
           ? {
               ...prev,
               status: "signed",
-              signedByName: reply.agreement.signedByName || signerName,
+              agreementStatus: overallStatus,
+              waitingForSignatures: overallStatus === "partially_signed" ? 1 : 0,
+              signedByName: signerName,
               signedAt: reply.agreement.signedAt || new Date().toISOString(),
             }
           : prev
@@ -142,6 +148,12 @@ export function SignAgreementClient({ token }: { token: string }) {
               <p className="mt-1 text-sm text-[#1E211D]">
                 Your electronic acceptance has been recorded and locked with its document hash.
               </p>
+              {agreement.agreementStatus === "partially_signed" && (
+                <p data-testid="agreement-waiting-co-owners" className="mt-2 text-sm text-[#7A4B0E]">
+                  This agreement takes effect once every owner named in it has signed. We will
+                  send the payment link when the last signature is in.
+                </p>
+              )}
               {paymentToken && (
                 <Link href={`/payments/${paymentToken}`} className="btn btn-dark mt-4">
                   Proceed to UPI payment

@@ -42,7 +42,7 @@ export async function PATCH(
     }
     if (user.role === "owner" && !getDb().prepare(
       `SELECT 1 FROM property_stakeholders WHERE property_id = ? AND user_id = ?
-       AND active = 1 AND stakeholder_role IN ('primary_owner','co_owner') AND can_approve_expenses = 1`
+       AND active = 1 AND stakeholder_role IN ('primary_owner','co_owner','delegate') AND can_approve_expenses = 1`
     ).get(existing.propertyId, user.id)) {
       return NextResponse.json({ ok: false, error: "Expense approval permission required." }, { status: 403 });
     }

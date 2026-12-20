@@ -53,6 +53,25 @@ export const BUSINESS_RULES = {
     secondaryCorridors: ["joka", "diamond park"],
   },
 
+  onboarding: {
+    /** One-time owner onboarding fee per flat, in rupees per sq ft of carpet area (decided 19 Dec 2026). */
+    feePerCarpetSqftInr: numEnv("RULE_ONBOARDING_FEE_PER_SQFT", 3),
+  },
+
+  repairs: {
+    /**
+     * Largest per-job repair limit an owner can agree to in the mandate (decided 20 Dec 2026).
+     * A quote at or under the owner's agreed limit goes ahead and the owner is told afterwards.
+     */
+    maxOwnerApprovalLimitInr: numEnv("RULE_REPAIR_APPROVAL_LIMIT_INR", 2000),
+  },
+
+  outreach: {
+    /** Owner prospects get at most this many logged touches inside the window, then they pause. */
+    maxTouchesInWindow: numEnv("RULE_OUTREACH_MAX_TOUCHES", 4),
+    touchWindowDays: numEnv("RULE_OUTREACH_WINDOW_DAYS", 21),
+  },
+
   automation: {
     /** L1: Automatically convert an owner lead once PM agreement is signed AND onboarding fee is verified. */
     autoConvertOwnerOnPaymentVerify: boolEnv("RULE_AUTO_CONVERT_ON_PAYMENT", true),
