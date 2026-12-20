@@ -3,6 +3,7 @@
 import { fetchOrExplain } from "@/lib/api/postJson";
 import type { AuthUser } from "@/lib/auth/session";
 import { RENTAL_AUTHORITY_TEXT } from "@/lib/rules/rentalAuthority";
+import { REPAIR_LIMIT_DECIDER } from "@/lib/rules/repairLimit";
 import { PropertyProfileEditor } from "@/components/properties/PropertyProfileEditor";
 import { Check, ClipboardCheck, FileText, Home, LogOut, ReceiptText } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,8 @@ interface OwnerDashboardPayload {
     quoted_amount_inr: number;
     vendor_name: string;
     status: "pending" | "approved" | "rejected";
+    decided_by?: string;
+    decision_notes?: string;
   }>;
   statements: Array<{
     id: number;
@@ -497,6 +500,11 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                       {item.description && (
                         <p className="mt-0.5 text-sm text-[#5C635A]">{item.description}</p>
                       )}
+                      {item.decided_by === REPAIR_LIMIT_DECIDER && (
+                        <p data-testid="owner-approval-within-limit" className="mt-0.5 text-sm text-[#5C635A]">
+                          Went ahead without asking you. {item.decision_notes}.
+                        </p>
+                      )}
                     </div>
                     {item.status === "pending" ? (
                       <div className="flex gap-2">
@@ -519,7 +527,7 @@ export function OwnerPortalClient({ user }: { user: AuthUser }) {
                       </div>
                     ) : (
                       <span className="rounded-full bg-[#ECF2EE] px-3 py-1 text-xs font-semibold capitalize text-[#2F6248]">
-                        {item.status}
+                        {item.decided_by === REPAIR_LIMIT_DECIDER ? "Within your limit" : item.status}
                       </span>
                     )}
                   </div>

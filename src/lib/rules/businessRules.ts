@@ -58,6 +58,14 @@ export const BUSINESS_RULES = {
     feePerCarpetSqftInr: numEnv("RULE_ONBOARDING_FEE_PER_SQFT", 3),
   },
 
+  repairs: {
+    /**
+     * Largest per-job repair limit an owner can agree to in the mandate (decided 20 Dec 2026).
+     * A quote at or under the owner's agreed limit goes ahead and the owner is told afterwards.
+     */
+    maxOwnerApprovalLimitInr: numEnv("RULE_REPAIR_APPROVAL_LIMIT_INR", 2000),
+  },
+
   outreach: {
     /** Owner prospects get at most this many logged touches inside the window, then they pause. */
     maxTouchesInWindow: numEnv("RULE_OUTREACH_MAX_TOUCHES", 4),

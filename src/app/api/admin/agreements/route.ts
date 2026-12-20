@@ -1,3 +1,4 @@
+import { BUSINESS_RULES } from "@/lib/rules/businessRules";
 import { getDb, inTransaction } from "@/lib/db/client";
 import { readJson } from "@/lib/api/readJson";
 import { requireAdminApi, requireAdminMutationApi } from "@/lib/auth/session";
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       monthlyFee?: number;
       securityDeposit?: number;
       coOwners?: Array<{ fullName?: string; email?: string; phone?: string }>;
+      repairApprovalLimitInr?: number;
     };
 
     const templateType = body.templateType || "property_management";
@@ -98,6 +100,22 @@ export async function POST(request: Request) {
       coOwners.push({ fullName, email, phone: String(c?.phone || "").trim() });
     }
 
+    // A per-job repair limit is part of the owner's signed terms, so it is agreed here or not at all.
+    const repairLimitRaw = body.repairApprovalLimitInr ?? 0;
+    const repairApprovalLimitInr = Number(repairLimitRaw);
+    const maxLimit = BUSINESS_RULES.repairs.maxOwnerApprovalLimitInr;
+    if (
+      !Number.isInteger(repairApprovalLimitInr) ||
+      repairApprovalLimitInr < 0 ||
+      repairApprovalLimitInr > maxLimit ||
+      (repairApprovalLimitInr > 0 && templateType !== "property_management")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: `Repair approval limit must be a whole number from 0 to ${maxLimit}, on a property management agreement.` },
+        { status: 400 }
+      );
+    }
+
     const agreement = inTransaction(() => agreementsRepository.issueAgreement({
       leadId: body.leadId ? Number(body.leadId) : null,
       propertyId: body.propertyId ? Number(body.propertyId) : null,
@@ -113,6 +131,7 @@ export async function POST(request: Request) {
       actorEmail: auth.user.email,
       flatSchedule,
       coOwners,
+      repairApprovalLimitInr,
     }));
 
     return NextResponse.json(

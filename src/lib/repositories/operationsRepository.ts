@@ -2,6 +2,7 @@ import { SITE_CONFIG } from "@/config/site";
 import type { AuthUser } from "@/lib/auth/session";
 import { enqueueAutomationJob } from "@/lib/automation/jobRunner";
 import { getDb, inTransaction } from "@/lib/db/client";
+import { REPAIR_LIMIT_DECIDER } from "@/lib/rules/repairLimit";
 import { recordSecurityEvent } from "@/lib/security/auditLog";
 import { listAccessiblePropertyIds } from "@/lib/security/propertyAccess";
 
@@ -38,6 +39,8 @@ export interface OwnerApprovalRecord {
   decidedBy: string;
   decidedAt: string;
   decisionNotes: string;
+  /** Went ahead without a per-quote decision because it was within the owner's agreed limit. */
+  autoApproved: boolean;
   createdAt: string;
 }
 
@@ -147,12 +150,20 @@ export const operationsRepository = {
     const db = getDb();
     const nowIso = new Date().toISOString();
     const amount = Math.max(0, Math.round(Number(input.quotedAmountInr)));
+    const limitRow = db
+      .prepare("SELECT repair_approval_limit_inr, repair_limit_agreement_ref FROM properties WHERE id = ?")
+      .get(input.propertyId);
+    const limit = Number(limitRow?.repair_approval_limit_inr || 0);
+    const withinLimit = limit > 0 && amount > 0 && amount <= limit;
+    const limitNote = withinLimit
+      ? `Within the Rs. ${limit.toLocaleString("en-IN")} per-job limit in signed agreement ${String(limitRow?.repair_limit_agreement_ref || "")}`.trim()
+      : "";
     const info = db
       .prepare(
         `INSERT INTO owner_approvals (
            property_id, tenant_request_id, title, description, quoted_amount_inr,
            vendor_name, status, decided_by, decided_at, decision_notes, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, 'pending', '', '', '', ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.propertyId,
@@ -161,11 +172,37 @@ export const operationsRepository = {
         (input.description || "").trim().slice(0, 1200),
         amount,
         (input.vendorName || "").trim().slice(0, 120),
+        withinLimit ? "approved" : "pending",
+        withinLimit ? REPAIR_LIMIT_DECIDER : "",
+        withinLimit ? nowIso : "",
+        limitNote,
         nowIso
       );
 
     const approvalId = Number(info.lastInsertRowid);
     for (const owner of getOwnerEmailsForProperty(input.propertyId)) {
+      if (withinLimit) {
+        enqueueAutomationJob({
+          idempotencyKey: `approval-notice:${approvalId}:${owner.email}`,
+          eventType: "owner_repair_within_limit",
+          entityId: String(approvalId),
+          channel: "email",
+          recipient: owner.email,
+          payload: {
+            subject: `Repair going ahead within your limit (Rs. ${amount.toLocaleString("en-IN")})`,
+            text: [
+              `Hello ${owner.fullName},`,
+              `We are going ahead with: ${input.title.trim()}.`,
+              `Quoted amount: Rs. ${amount.toLocaleString("en-IN")}. ${limitNote}.`,
+              `It is listed in your Owner Portal and will appear on your monthly statement: ${SITE_CONFIG.siteUrl}/owner`,
+              `To lower or remove this limit, reply to this email.`,
+              `Warm regards,`,
+              SITE_CONFIG.brandName,
+            ].join("\n"),
+          },
+        });
+        continue;
+      }
       enqueueAutomationJob({
         idempotencyKey: `approval-req:${approvalId}:${owner.email}`,
         eventType: "owner_approval_required",
@@ -207,6 +244,7 @@ export const operationsRepository = {
       decidedBy: String(row.decided_by || ""),
       decidedAt: String(row.decided_at || ""),
       decisionNotes: String(row.decision_notes || ""),
+      autoApproved: String(row.decided_by || "") === REPAIR_LIMIT_DECIDER,
       createdAt: String(row.created_at),
     };
   },

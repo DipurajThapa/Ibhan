@@ -888,6 +888,11 @@ export function applySchema(db: SqliteDatabase): void {
   ensureColumn(db, "onboarding_tasks", "evidence_category", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "onboarding_tasks", "evidence_document_id", "INTEGER");
   ensureColumn(db, "onboarding_tasks", "evidence_note", "TEXT NOT NULL DEFAULT ''");
+  // Repairs at or under this amount go ahead without a per-quote approval, only where the
+  // owner's signed mandate states the limit. 0 means every paid repair needs approval.
+  ensureColumn(db, "agreements", "repair_approval_limit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "repair_approval_limit_inr", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "properties", "repair_limit_agreement_ref", "TEXT NOT NULL DEFAULT ''");
 
   // Scrub any legacy private bearer paths accidentally recorded prior to publicPath guard
   db.exec(`

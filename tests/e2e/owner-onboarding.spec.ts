@@ -76,6 +76,11 @@ test.describe.serial("Owner onboarding (IBHAN-02)", () => {
     const propertyIds = conv.propertyIds;
     const initialPassword = conv.initialPassword;
     expect(new Set(propertyIds).size).toBe(flats.length);
+    // No limit in a mandate means every paid repair still needs the owner, however small.
+    const smallQuote = await request.post("/api/admin/operations/approvals", {
+      data: { propertyId: propertyIds[0], title: "Synthetic washer", quotedAmountInr: 300 },
+    });
+    expect(((await smallQuote.json()) as { approval: { status: string } }).approval.status).toBe("pending");
     expect(initialPassword).not.toBe("");
 
     for (const propertyId of propertyIds) {
@@ -376,8 +381,23 @@ test.describe.serial("Owner onboarding (IBHAN-02)", () => {
       ).status()
     ).toBe(409);
 
+    const mandateBase = {
+      leadId,
+      templateType: "property_management",
+      customerName: "Synthetic Mandate Owner",
+      customerEmail: ownerEmail,
+      customerPhone: "+91 98300 33221",
+      propertySummary: "Three flats, Godrej Se7en",
+      monthlyFee: 2000,
+    };
+    // The per-job repair limit is capped at Rs. 2,000 (decided 20 Dec 2026).
+    expect(
+      (await request.post("/api/admin/agreements", { data: { ...mandateBase, repairApprovalLimitInr: 2500 } })).status()
+    ).toBe(400);
+
     const agrRes = await request.post("/api/admin/agreements", {
       data: {
+        repairApprovalLimitInr: 2000,
         leadId,
         templateType: "property_management",
         customerName: "Synthetic Mandate Owner",
@@ -401,6 +421,8 @@ test.describe.serial("Owner onboarding (IBHAN-02)", () => {
     expect(agrJson.agreement.renderedBody).toContain("Synthetic Co Owner");
     expect(agrJson.agreement.renderedBody).toContain("Authority to Rent");
     expect(agrJson.agreement.renderedBody).toContain("Rs. 9,150");
+    expect(agrJson.agreement.renderedBody).toContain("Repairs and Approvals (Rs. 2,000 per-job limit)");
+    expect(agrJson.agreement.renderedBody).not.toContain("Rs. 0 Threshold");
     expect(agrJson.signers).toHaveLength(1);
 
     // Primary signs: agreement waits for the co-owner, no payment yet.
@@ -448,6 +470,19 @@ test.describe.serial("Owner onboarding (IBHAN-02)", () => {
     const conv = (await convRes.json()) as { propertyIds: number[]; tasks: unknown[] };
     expect(conv.propertyIds).toHaveLength(3);
     expect(conv.tasks).toHaveLength(3 * 7);
+
+    // Repairs within the agreed Rs. 2,000 limit go ahead; anything above waits for the owner.
+    const quote = async (amount: number) =>
+      (
+        await (
+          await request.post("/api/admin/operations/approvals", {
+            data: { propertyId: conv.propertyIds[0], title: `Synthetic repair ${amount}`, quotedAmountInr: amount },
+          })
+        ).json()
+      ).approval as { status: string; autoApproved: boolean; decisionNotes: string };
+    expect(await quote(2000)).toMatchObject({ status: "approved", autoApproved: true });
+    expect((await quote(1500)).decisionNotes).toContain("Rs. 2,000 per-job limit in signed agreement IBH-AGR");
+    expect(await quote(2001)).toMatchObject({ status: "pending", autoApproved: false });
 
     const expectations = [
       { area: 1000, authority: false },

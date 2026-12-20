@@ -39,6 +39,8 @@ export interface AgreementRecord {
   /** partially_signed: the primary owner signed but a co-owner has not yet. */
   status: "issued" | "partially_signed" | "signed" | "voided";
   onboardingFeeInr: number;
+  /** Per-job repair limit the owner agreed to in this mandate; 0 = every repair needs approval. */
+  repairApprovalLimitInr: number;
   signedByName: string;
   signedIp: string;
   signedAt: string;
@@ -55,6 +57,7 @@ function renderTemplate(input: {
   securityDeposit: number;
   coOwnerNames?: string[];
   flatSchedule?: FlatScheduleRow[];
+  repairApprovalLimitInr?: number;
 }): string {
   const today = new Date().toISOString().slice(0, 10);
   if (input.templateType === "leave_and_license") {
@@ -81,7 +84,8 @@ function renderTemplate(input: {
 
   const schedule = input.flatSchedule ?? [];
   const coOwners = input.coOwnerNames ?? [];
-  if (schedule.length === 0 && coOwners.length === 0) {
+  const repairLimit = input.repairApprovalLimitInr ?? 0;
+  if (schedule.length === 0 && coOwners.length === 0 && repairLimit === 0) {
     return [
       `IBHAN PROPERTY MANAGEMENT SERVICE AGREEMENT (v1.0)`,
       `Reference: ${input.referenceId} | Date: ${today}`,
@@ -136,8 +140,15 @@ function renderTemplate(input: {
     `2. Scope of Care`,
     `Ibhan Property Management visits each flat on the agreed schedule, airs rooms, checks plumbing and monsoon dampness, records electricity meter readings, sends dated photo reports, and coordinates with the society office.`,
     ``,
-    `3. Repairs and Written Approvals (Rs. 0 Threshold)`,
-    `Ibhan obtains an itemised written quote before any paid repair starts. No paid repair work begins without your explicit written approval, except emergency water or power shut-off to prevent immediate damage.`,
+    ...(repairLimit > 0
+      ? [
+          `3. Repairs and Approvals (Rs. ${repairLimit.toLocaleString("en-IN")} per-job limit)`,
+          `Ibhan obtains an itemised written quote before any paid repair starts. A repair quoted at Rs. ${repairLimit.toLocaleString("en-IN")} or less for one job may go ahead without asking you first; you are told the same day and it appears on your owner dashboard and monthly statement. Any quote above Rs. ${repairLimit.toLocaleString("en-IN")} needs your explicit written approval before work begins, except emergency water or power shut-off to prevent immediate damage. You can ask us in writing to lower this limit or set it to Rs. 0 at any time.`,
+        ]
+      : [
+          `3. Repairs and Written Approvals (Rs. 0 Threshold)`,
+          `Ibhan obtains an itemised written quote before any paid repair starts. No paid repair work begins without your explicit written approval, except emergency water or power shut-off to prevent immediate damage.`,
+        ]),
     ``,
     `4. Authority to Rent`,
     rentalFlats.length > 0
@@ -175,6 +186,7 @@ function mapRow(row: Record<string, unknown>): AgreementRecord {
     tokenExpiresAt: String(row.token_expires_at || ""),
     status: String(row.status) as AgreementRecord["status"],
     onboardingFeeInr: Number(row.onboarding_fee_inr || 0),
+    repairApprovalLimitInr: Number(row.repair_approval_limit_inr || 0),
     signedByName: String(row.signed_by_name || ""),
     signedIp: String(row.signed_ip || ""),
     signedAt: String(row.signed_at || ""),
@@ -200,6 +212,8 @@ export const agreementsRepository = {
     flatSchedule?: FlatScheduleRow[];
     /** Property management only: other title holders who must also sign. */
     coOwners?: Array<{ fullName: string; email: string; phone?: string }>;
+    /** Property management only: per-job repair limit the owner agrees to (0 to the rule maximum). */
+    repairApprovalLimitInr?: number;
   }): AgreementRecord {
     const db = getDb();
     const nowIso = new Date().toISOString();
@@ -272,6 +286,12 @@ export const agreementsRepository = {
           .filter((c) => c.fullName && c.email)
       : [];
     const onboardingFeeInr = flatSchedule.reduce((sum, row) => sum + row.feeInr, 0);
+    const repairApprovalLimitInr = isPm
+      ? Math.min(
+          BUSINESS_RULES.repairs.maxOwnerApprovalLimitInr,
+          Math.max(0, Math.round(Number(input.repairApprovalLimitInr || 0)))
+        )
+      : 0;
     const renderedBody = renderTemplate({
       templateType: input.templateType,
       referenceId,
@@ -281,6 +301,7 @@ export const agreementsRepository = {
       securityDeposit: resolvedDeposit,
       coOwnerNames: coOwners.map((c) => c.fullName),
       flatSchedule,
+      repairApprovalLimitInr,
     });
     const documentHash = createHash("sha256").update(renderedBody).digest("hex");
 
@@ -290,8 +311,9 @@ export const agreementsRepository = {
            reference_id, lead_id, property_id, application_id, template_type, template_version,
            customer_name, customer_email, customer_phone, property_summary,
            monthly_fee, security_deposit, rendered_body, document_hash, sign_token, token_expires_at, status,
-           signed_by_name, signed_ip, signed_at, created_at, updated_at, onboarding_fee_inr
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?, ?)`
+           signed_by_name, signed_ip, signed_at, created_at, updated_at, onboarding_fee_inr,
+           repair_approval_limit_inr
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', '', '', '', ?, ?, ?, ?)`
       )
       .run(
         referenceId,
@@ -299,7 +321,7 @@ export const agreementsRepository = {
         input.propertyId ?? null,
         resolvedApplicationId,
         input.templateType,
-        flatSchedule.length || coOwners.length ? "v1.1" : "v1.0",
+        flatSchedule.length || coOwners.length || repairApprovalLimitInr ? "v1.1" : "v1.0",
         input.customerName.trim().slice(0, 120),
         (input.customerEmail || "").trim().toLowerCase().slice(0, 160),
         input.customerPhone.trim().slice(0, 40),
@@ -312,7 +334,8 @@ export const agreementsRepository = {
         tokenExpiresAt,
         nowIso,
         nowIso,
-        onboardingFeeInr
+        onboardingFeeInr,
+        repairApprovalLimitInr
       );
     const agreementId = Number(info.lastInsertRowid);
 

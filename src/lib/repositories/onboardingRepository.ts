@@ -132,7 +132,7 @@ export const onboardingRepository = {
     }
 
     const signedAgreement = db
-      .prepare("SELECT id FROM agreements WHERE lead_id = ? AND template_type = 'property_management' AND status = 'signed' ORDER BY id DESC LIMIT 1")
+      .prepare("SELECT id, reference_id, repair_approval_limit_inr FROM agreements WHERE lead_id = ? AND template_type = 'property_management' AND status = 'signed' ORDER BY id DESC LIMIT 1")
       .get(input.leadId);
     const verifiedPayment = db
       .prepare("SELECT id FROM payments WHERE lead_id = ? AND agreement_id = ? AND purpose = 'onboarding_fee' AND status = 'verified' LIMIT 1")
@@ -280,6 +280,12 @@ export const onboardingRepository = {
         propertyIds.push(propertyId);
 
         insertStakeholder.run(propertyId, ownerUserId, "primary_owner", 1, nowIso);
+        const repairLimit = Number(signedAgreement?.repair_approval_limit_inr || 0);
+        if (repairLimit > 0) {
+          db.prepare(
+            "UPDATE properties SET repair_approval_limit_inr = ?, repair_limit_agreement_ref = ? WHERE id = ?"
+          ).run(repairLimit, String(signedAgreement?.reference_id || ""), propertyId);
+        }
         for (const coOwnerId of coOwnerIds) insertStakeholder.run(propertyId, coOwnerId, "co_owner", 1, nowIso);
         if (lead.assigned_agent_id) {
           insertStakeholder.run(propertyId, Number(lead.assigned_agent_id), "assigned_agent", 0, nowIso);

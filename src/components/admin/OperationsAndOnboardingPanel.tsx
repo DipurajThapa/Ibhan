@@ -6,6 +6,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LeadFlatsEditor } from "@/components/admin/LeadFlatsEditor";
 import { OnboardingTaskEvidence } from "@/components/admin/OnboardingTaskEvidence";
 
+// Per-job repair limit offered in the mandate (decided 20 Dec 2026; server enforces RULE_REPAIR_APPROVAL_LIMIT_INR).
+const REPAIR_LIMIT_INR = 2000;
+
 export interface PipelineOfferRow {
   id: number;
   listing_id: number;
@@ -128,6 +131,7 @@ export function OperationsAndOnboardingPanel({
     issuedSignUrl: "",
     createdPassword: "",
     coOwnersText: "",
+    repairLimitAgreed: false,
   });
 
   const [agentForm, setAgentForm] = useState({
@@ -210,6 +214,7 @@ export function OperationsAndOnboardingPanel({
           customerPhone: selectedOwner.phone,
           propertySummary: `${ownerForm.unitNumber ? `${ownerForm.unitNumber}, ` : ""}${selectedOwner.locality}`,
           monthlyFee: Number(ownerForm.monthlyFee || 0),
+          repairApprovalLimitInr: ownerForm.repairLimitAgreed ? REPAIR_LIMIT_INR : 0,
           // One co-owner per line: "Full name, email"
           coOwners: ownerForm.coOwnersText
             .split("\n")
@@ -551,6 +556,19 @@ export function OperationsAndOnboardingPanel({
             className="field py-2"
           />
         </div>
+        <label className="mt-3 flex items-start gap-2 text-xs text-[#262924]">
+          <input
+            type="checkbox"
+            data-testid="owner-repair-limit"
+            checked={ownerForm.repairLimitAgreed}
+            onChange={(e) => setOwnerForm((p) => ({ ...p, repairLimitAgreed: e.target.checked }))}
+            className="mt-0.5"
+          />
+          <span>
+            Owner agreed that repairs up to ₹{REPAIR_LIMIT_INR.toLocaleString("en-IN")} per job can go ahead
+            without asking first. Leave unticked and every paid repair needs their approval.
+          </span>
+        </label>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
